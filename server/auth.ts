@@ -117,6 +117,20 @@ export function authRouter(db: Database, config: Config) {
     res.json(loadUser(db, user.id));
   });
 
+  router.post('/password', limiter, requireUser(db), async (req, res) => {
+    const body = parse(
+      z.object({ current: z.string().min(1, 'Required').max(200), next: z.string().min(10, 'Use at least 10 characters').max(200) }),
+      req.body,
+    );
+    const user = db.get<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', req.userId)!;
+    if (!(await verifyPassword(body.current, user.password_hash))) throw new HttpError(403, 'Current password is incorrect');
+    db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(body.next), req.userId);
+    // Sign out everywhere else, and give this browser a fresh session.
+    db.run('DELETE FROM sessions WHERE user_id = ?', req.userId);
+    startSession(res, req.userId);
+    res.status(204).end();
+  });
+
   router.post('/logout', (req, res) => {
     const token = readToken(req);
     if (token) db.run('DELETE FROM sessions WHERE token_hash = ?', sha(token));

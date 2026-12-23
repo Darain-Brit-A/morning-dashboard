@@ -86,5 +86,5 @@ The server listens on `127.0.0.1` by default. To reach it from your phone or els
 ## Limitations
 
 - Reminders appear only while the dashboard is open in a browser tab.
-- There is no password reset, as the app sends no email.
+- There is no password reset, as the app sends no email. You can change your password under **Settings** while signed in.
 - To back up, stop the server and copy the `data/` folder.

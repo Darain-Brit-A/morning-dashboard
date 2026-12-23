@@ -6,6 +6,30 @@ import { Field, Panel, Segmented } from '../components/ui.tsx';
 import { useStore } from '../store.tsx';
 import { applyTheme } from '../theme.ts';
 
+function PasswordForm() {
+  const { attempt, notify } = useStore();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    if (await attempt(() => api('/auth/password', 'POST', { current, next }))) {
+      setCurrent('');
+      setNext('');
+      notify('Password changed. Other devices were signed out.');
+    }
+    setBusy(false);
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <Field label="Current password"><input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
+      <Field label="New password, at least 10 characters"><input type="password" autoComplete="new-password" value={next} maxLength={200} onChange={(e) => setNext(e.target.value)} /></Field>
+      <button className="btn" disabled={busy || !current || next.length < 10}>Change password</button>
+    </form>
+  );
+}
+
 export function SettingsPage() {
   const { user, setUser, attempt, notify } = useStore();
   const [name, setName] = useState(user.name);
@@ -76,6 +100,9 @@ export function SettingsPage() {
             <Segmented label="Temperature unit" value={user.units} options={[['celsius', '°C'], ['fahrenheit', '°F']] as const}
               onChange={(units) => void save({ units })} />
             <p className="hint">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Coordinates are rounded before they are sent.</p>
+          </Panel>
+          <Panel title="Password">
+            <PasswordForm />
           </Panel>
           <Panel title="Your data">
             <div className="row wrap">

@@ -210,6 +210,25 @@ describe('weather and settings', () => {
   });
 });
 
+describe('password change', () => {
+  it('requires the current password and signs out other devices', async () => {
+    const other = client();
+    await other('POST', '/auth/login', credentials);
+    const next = 'a-brand-new-password';
+    assert.equal((await alice('POST', '/auth/password', { current: 'wrong-password', next })).status, 403);
+    assert.equal((await alice('POST', '/auth/password', { current: credentials.password, next: 'short' })).status, 422);
+    assert.equal((await alice('POST', '/auth/password', { current: credentials.password, next })).status, 204);
+    assert.equal((await other('GET', '/account')).status, 401);
+    assert.equal((await alice('GET', '/account')).status, 200);
+    assert.equal((await client()('POST', '/auth/login', credentials)).status, 401);
+    credentials.password = next;
+  });
+  it('refuses large bodies before sign-in', async () => {
+    assert.equal((await client()('POST', '/events/feeds', { name: 'x', ics: 'a'.repeat(100_000) })).status, 401);
+    assert.equal((await client()('POST', '/auth/login', { email: 'a'.repeat(100_000) })).status, 413);
+  });
+});
+
 describe('persistence and deletion', () => {
   it('keeps data and sessions across a restart', async () => {
     const before = (await alice('GET', '/tasks')).body;

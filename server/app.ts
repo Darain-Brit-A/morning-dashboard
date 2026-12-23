@@ -43,11 +43,12 @@ export function createApp(db: Database, config: Config) {
     }
     next();
   });
-  // Calendar files are the only large payload; everything else stays small.
-  api.use('/events/feeds', express.json({ limit: '3mb' }));
-  api.use(express.json({ limit: '32kb' }));
+  // Calendar files are the only large payload, and only signed-in users may send one.
+  const small = express.json({ limit: '32kb' });
+  api.use((req, res, next) => (/^\/events\/feeds/i.test(req.path) ? next() : small(req, res, next)));
   api.use('/auth', authRouter(db, config));
   api.use(requireUser(db));
+  api.use('/events/feeds', express.json({ limit: '3mb' }));
   api.use('/account', accountRouter(db));
   api.use('/tasks', tasksRouter(db));
   api.use('/goals', goalsRouter(db));
@@ -58,6 +59,8 @@ export function createApp(db: Database, config: Config) {
   app.use('/api', api);
 
   if (config.staticDir) {
+    // Built assets have a content hash in their name, so they can be cached for good.
+    app.use('/assets', express.static(join(config.staticDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use(express.static(config.staticDir));
     app.get('/{*path}', (_req, res) => res.sendFile(join(config.staticDir!, 'index.html')));
   }
