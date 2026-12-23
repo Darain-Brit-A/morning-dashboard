@@ -314,7 +314,9 @@ async function route(path: string, method: string, body: Body): Promise<unknown>
         (['tasks', 'goals', 'notes', 'events'] as const).map((t) =>
           every((x, y) => supabase.from(t as 'tasks').select('*').order('id').range(x, y))),
       );
-      return { exportedAt: new Date().toISOString(), account, tasks, goals, notes, events };
+      // A calendar's secret address cannot be read back, so only its name, host and contents are included.
+      const calendars = unwrap(await supabase.from('feeds').select('name, host, ics').order('id'));
+      return { exportedAt: new Date().toISOString(), account, tasks, goals, notes, events, calendars };
     }
     if (method === 'DELETE') {
       await server({ action: 'deleteAccount', password: body.password });

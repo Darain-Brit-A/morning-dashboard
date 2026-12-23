@@ -147,6 +147,21 @@ test('calendar shows events, conflicts and imported files', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('a goal can be renamed, and Escape leaves it alone', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Edit goal Finish the launch plan' }).click();
+  await page.getByLabel('Goal', { exact: true }).fill('Discarded');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Edit goal Finish the launch plan' }).click();
+  await page.getByLabel('Goal', { exact: true }).fill('Ship the launch plan');
+  await page.getByLabel('Goal', { exact: true }).press('Enter');
+  await expect(page.getByRole('checkbox', { name: 'Complete goal Ship the launch plan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit goal Ship the launch plan' }).click();
+  await page.getByLabel('Goal', { exact: true }).fill('Finish the launch plan');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Complete goal Finish the launch plan' })).toBeVisible();
+});
+
 test('unfinished goals carry over to today', async ({ page }) => {
   await signIn(page);
   const yesterday = local(-24).slice(0, 10);

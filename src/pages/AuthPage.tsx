@@ -72,6 +72,7 @@ export function AuthPage({ onSignedIn, recovering = false }: { onSignedIn: (u: U
             <input type="password" autoComplete={newPassword ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
           </Field>
         )}
+        {newPassword && <p className="hint">At least 10 characters</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="btn primary" disabled={busy}>{TEXT[mode].button}</button>

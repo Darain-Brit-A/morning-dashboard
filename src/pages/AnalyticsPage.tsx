@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { completionRate, weekStats, type DayStats } from '../../shared/insights.ts';
+import { completionRate, parseDay, weekStats, type DayStats } from '../../shared/insights.ts';
 import { Columns, ScoreRing } from '../components/Charts.tsx';
 import { Panel, Segmented } from '../components/ui.tsx';
+import { relativeDay } from '../format.ts';
 import { useStore } from '../store.tsx';
 
 const RANGES = [['7', '7 days'], ['30', '30 days']] as const;
@@ -55,14 +56,14 @@ export function AnalyticsPage() {
         <Columns title="Productivity score by day" stats={stats} max={100} value={(d) => d.score}
           format={(d) => (d.score === null ? 'Nothing planned' : `Score ${d.score}`)} />
       </Panel>
-      <Panel title="Completed against planned">
+      <Panel title="Done and planned">
         <p className="legend"><span><i className="swatch" /> Completed</span><span><i className="swatch ghost" /> Planned</span></p>
         <Columns title="Items completed and planned by day" stats={stats} max={axis} value={(d) => d.completed} ghost={(d) => d.planned}
           format={(d) => `${d.completed} of ${d.planned} done`} />
       </Panel>
 
       <div className="columns even">
-        <Panel title="Completed and pending tasks">
+        <Panel title="Tasks by priority">
           <p><strong>{rate.completed}</strong> completed, <strong>{rate.pending}</strong> pending</p>
           {byPriority.map(({ p, completed, pending, percent }) => (
             <div key={p} className="progress-block">
@@ -80,7 +81,7 @@ export function AnalyticsPage() {
               <thead><tr><th>Day</th><th>Score</th><th>Done</th><th>Planned</th></tr></thead>
               <tbody>
                 {[...stats].reverse().map((d) => (
-                  <tr key={d.date}><td>{d.date}</td><td>{d.score ?? '–'}</td><td>{d.completed}</td><td>{d.planned}</td></tr>
+                  <tr key={d.date}><td>{relativeDay(parseDay(d.date), now)}</td><td>{d.score ?? '–'}</td><td>{d.completed}</td><td>{d.planned}</td></tr>
                 ))}
               </tbody>
             </table>

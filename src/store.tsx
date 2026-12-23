@@ -13,7 +13,7 @@ function useData(user: User, setUser: (u: User | null) => void) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [eventsVersion, setEventsVersion] = useState(0);
   const [eventsError, setEventsError] = useState('');
-  const [weather, setWeather] = useState<{ data: Weather | null; error: string; loading: boolean }>({ data: null, error: '', loading: true });
+  const [weather, setWeather] = useState<{ data: Weather | null; error: string; loading: boolean; key?: string }>({ data: null, error: '', loading: true });
   const [now, setNow] = useState(() => new Date());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextToast = useRef(0);
@@ -82,8 +82,12 @@ function useData(user: User, setUser: (u: User | null) => void) {
   useEffect(() => {
     let stale = false;
     api<Weather | null>('/weather')
-      .then((w) => { if (!stale) setWeather({ data: w, error: '', loading: false }); })
-      .catch((err: Error) => { if (!stale) setWeather({ data: null, error: err.message, loading: false }); });
+      .then((w) => { if (!stale) setWeather({ data: w, error: '', loading: false, key: locationKey }); })
+      // A failed refresh keeps the last reading, but never one for another place or unit.
+      .catch((err: Error) => {
+        if (stale) return;
+        setWeather((last) => ({ ...last, data: last.key === locationKey ? last.data : null, error: err.message, loading: false }));
+      });
     return () => { stale = true; };
   }, [locationKey, quarter]);
 

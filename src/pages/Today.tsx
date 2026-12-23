@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, CalendarClock, CalendarDays, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CalendarDays, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Pencil, Plus, Snowflake, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { addDays, buildBriefing, dayKey, dayStats, eventsOn, goalsToCarryOver, greeting, parseDay, rankTasks, streak } from '../../shared/insights.ts';
 import type { CalendarEvent, Weather } from '../../shared/types.ts';
@@ -25,9 +25,9 @@ function describe({ code, isDay }: Weather) {
 function WeatherSummary() {
   const { weather, user } = useStore();
   if (weather.loading) return <div className="weather muted">Loading weather…</div>;
-  if (weather.error) return <div className="weather muted">{weather.error}</div>;
+  if (weather.error && !weather.data) return <div className="weather muted">{weather.error}</div>;
   if (!weather.data || !user.location) {
-    return <div className="weather muted"><a href="#/settings">Set your location</a> to see the weather.</div>;
+    return <p className="weather muted"><span><a href="#/settings">Set your location</a> to see the weather.</span></p>;
   }
   const w = weather.data;
   const { text, Icon } = describe(w);
@@ -69,7 +69,13 @@ function Forecast() {
 }
 
 function Goals() {
-  const { goals, now, create, toggleGoal, remove } = useStore();
+  const { goals, now, create, update, toggleGoal, remove } = useStore();
+  const [editing, setEditing] = useState<{ id: number; title: string } | null>(null);
+  async function rename(e: FormEvent) {
+    e.preventDefault();
+    if (!editing?.title.trim()) return setEditing(null);
+    if (await update('goals', editing.id, { title: editing.title })) setEditing(null);
+  }
   const [title, setTitle] = useState('');
   const today = goals.filter((g) => g.date === dayKey(now));
   const [busy, setBusy] = useState(false);
@@ -93,7 +99,18 @@ function Goals() {
         {today.map((g) => (
           <li key={g.id} className={`item ${g.done ? 'done' : ''}`}>
             <CheckButton done={g.done} label={`Complete goal ${g.title}`} onToggle={() => toggleGoal(g)} />
-            <div className="grow item-title">{g.title}</div>
+            {editing?.id === g.id ? (
+              <form className="grow row" onSubmit={rename}>
+                <input className="item-edit" aria-label="Goal" autoFocus value={editing.title} maxLength={200}
+                  onChange={(e) => setEditing({ id: g.id, title: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                <button className="btn small">Save</button>
+              </form>
+            ) : (
+              <>
+                <div className="grow item-title">{g.title}</div>
+                <button type="button" className="icon-btn" aria-label={`Edit goal ${g.title}`} onClick={() => setEditing({ id: g.id, title: g.title })}><Pencil size={16} /></button>
+              </>
+            )}
             <DeleteButton label={g.title} onDelete={() => void remove('goals', g.id)} />
           </li>
         ))}
