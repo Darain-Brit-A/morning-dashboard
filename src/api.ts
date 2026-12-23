@@ -140,9 +140,14 @@ const files = new Map<number, { synced: string | null; ics: string }>();
 async function feedFile(feed: { id: number; last_synced_at: string | null }) {
   const kept = files.get(feed.id);
   if (kept && kept.synced === feed.last_synced_at) return kept.ics;
-  const row = unwrap(await supabase.from('feeds').select('ics').eq('id', feed.id).single());
-  files.set(feed.id, { synced: feed.last_synced_at, ics: row.ics });
-  return row.ics;
+  const { data, error } = await supabase.from('feeds').select('ics').eq('id', feed.id).single();
+  if (error) {
+    // An older copy is better than losing every event on the screen.
+    if (kept) return kept.ics;
+    fail(error);
+  }
+  files.set(feed.id, { synced: feed.last_synced_at, ics: data.ics });
+  return data.ics;
 }
 
 // Remembered so that a refresh which keeps failing is not retried on every read.
