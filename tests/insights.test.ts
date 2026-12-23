@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  assignLanes, buildBriefing, completionRate, dayKey, dayStats, dueReminders, eventsOn, findConflicts, greeting, rankTasks, weekStats,
+  assignLanes, buildBriefing, completionRate, dayKey, dayStats, dueReminders, eventsOn, findConflicts, goalsToCarryOver, greeting, rankTasks, weekStats,
 } from '../shared/insights.ts';
 import type { CalendarEvent, Task } from '../shared/types.ts';
 
@@ -47,6 +47,21 @@ describe('dayStats', () => {
   it('returns a week oldest first', () => {
     const week = weekStats(at(10), [], []);
     assert.deepEqual([week.length, week[0]!.date, week[6]!.date], [7, '2030-01-04', '2030-01-10']);
+  });
+});
+
+describe('goalsToCarryOver', () => {
+  const goal = (id: number, date: string, title: string, done = false) => ({ id, date, title, done });
+  it('offers the last day’s unfinished goals that are not on today’s list', () => {
+    const goals = [
+      goal(1, '2030-01-01', 'ancient'),
+      goal(2, '2030-01-04', 'finished', true),
+      goal(3, '2030-01-04', 'open'),
+      goal(4, '2030-01-04', 'already moved'),
+      goal(5, '2030-01-07', 'already moved'),
+    ];
+    assert.deepEqual(goalsToCarryOver(goals, '2030-01-07').map((g) => g.title), ['open']);
+    assert.deepEqual(goalsToCarryOver([], '2030-01-07'), []);
   });
 });
 

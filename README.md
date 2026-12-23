@@ -4,7 +4,7 @@ A self-hosted command center for your day: priorities, goals, calendar, briefing
 
 ## Features
 
-- **Today**: greeting, date, time, weather, a day timeline with a live "now" marker, top priorities, daily goals, briefing and quick capture.
+- **Today**: greeting, date, time, weather, a day timeline with a live "now" marker, top priorities, daily goals (with carry-over of unfinished ones), briefing and quick capture.
 - **Tasks**: add, edit, delete and complete; High, Medium and Low priority; deadlines, reminders, search, filters and completion percentage.
 - **Calendar**: your own events plus subscribed iCal calendars (Google, Outlook, iCloud) or imported `.ics` files, with recurring events and time-conflict detection.
 - **Briefing**: overdue tasks, upcoming deadlines, conflicts, due reminders and pinned information.

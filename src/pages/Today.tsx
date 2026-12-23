@@ -1,6 +1,6 @@
 import { AlertTriangle, Bell, CalendarClock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { buildBriefing, dayKey, dayStats, greeting, rankTasks } from '../../shared/insights.ts';
+import { buildBriefing, dayKey, dayStats, goalsToCarryOver, greeting, parseDay, rankTasks } from '../../shared/insights.ts';
 import type { CalendarEvent, Weather } from '../../shared/types.ts';
 import { ScoreRing } from '../components/Charts.tsx';
 import { Capture } from '../components/Capture.tsx';
@@ -9,7 +9,7 @@ import { EventDialog } from '../components/Events.tsx';
 import { ReadOnlyEvent } from '../components/ReadOnlyEvent.tsx';
 import { CheckButton, TaskDialog, TaskList } from '../components/Tasks.tsx';
 import { DeleteButton, Empty, Panel } from '../components/ui.tsx';
-import { eventTime, time, when } from '../format.ts';
+import { eventTime, relativeDay, time, when } from '../format.ts';
 import { useStore } from '../store.tsx';
 
 function describe({ code, isDay }: Weather) {
@@ -52,6 +52,12 @@ function Goals() {
   const [title, setTitle] = useState('');
   const today = goals.filter((g) => g.date === dayKey(now));
   const [busy, setBusy] = useState(false);
+  const carry = goalsToCarryOver(goals, dayKey(now));
+  async function carryOver() {
+    setBusy(true);
+    for (const g of carry) if (!(await create('goals', { title: g.title, date: dayKey(now) }))) break;
+    setBusy(false);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !title.trim()) return;
@@ -71,6 +77,11 @@ function Goals() {
           </li>
         ))}
       </ul>
+      {carry.length > 0 && (
+        <button type="button" className="btn carry" disabled={busy} onClick={() => void carryOver()}>
+          Carry over {carry.length} unfinished {carry.length === 1 ? 'goal' : 'goals'} from {relativeDay(parseDay(carry[0]!.date), now)}
+        </button>
+      )}
       <form className="row inline-add" onSubmit={submit}>
         <input aria-label="New goal" placeholder="Add a goal" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         <button className="btn" disabled={busy || !title.trim()}>Add goal</button>
@@ -86,7 +97,8 @@ export function TodayPage() {
   const brief = buildBriefing(now, tasks, events, notes);
   const stats = dayStats(now, tasks, goals);
   const priorities = rankTasks(tasks, now).slice(0, 5);
-  const pinned = notes.filter((n) => n.pinned || n.kind === 'info').slice(0, 3);
+  const listed = new Set(brief.reminders.map((r) => r.key));
+  const pinned = notes.filter((n) => (n.pinned || n.kind === 'info') && !listed.has(`n${n.id}`)).slice(0, 3);
   const allDay = brief.meetings.filter((e) => e.allDay);
   const next = brief.meetings.find((e) => !e.allDay && Date.parse(e.end) > now.getTime());
 

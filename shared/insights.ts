@@ -65,6 +65,13 @@ export function dayStats(day: Date, tasks: Task[], goals: Goal[]): DayStats {
   return { date: key, score: total ? Math.round((done / total) * 100) : null, completed, planned };
 }
 
+/** Unfinished goals from the most recent earlier day that had any, minus ones already on today's list. */
+export function goalsToCarryOver(goals: Goal[], today: string): Goal[] {
+  const previous = goals.reduce((latest, g) => (g.date < today && g.date > latest ? g.date : latest), '');
+  const have = new Set(goals.filter((g) => g.date === today).map((g) => g.title));
+  return goals.filter((g) => g.date === previous && !g.done && !have.has(g.title));
+}
+
 export function weekStats(today: Date, tasks: Task[], goals: Goal[], days = 7): DayStats[] {
   return Array.from({ length: days }, (_, i) => dayStats(addDays(today, i - days + 1), tasks, goals));
 }

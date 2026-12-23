@@ -141,6 +141,16 @@ test('calendar shows events, conflicts and imported files', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('unfinished goals carry over to today', async ({ page }) => {
+  await signIn(page);
+  const yesterday = local(-24).slice(0, 10);
+  await page.request.post('/api/goals', { data: { title: 'Draft the roadmap', date: yesterday } });
+  await page.reload();
+  await page.getByRole('button', { name: /Carry over 1 unfinished goal from Yesterday/ }).click();
+  await expect(page.getByRole('checkbox', { name: 'Complete goal Draft the roadmap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Carry over/ })).toBeHidden();
+});
+
 test('analytics and settings, with a dark theme that survives reload', async ({ page }) => {
   const errors = watchErrors(page);
   await signIn(page);
