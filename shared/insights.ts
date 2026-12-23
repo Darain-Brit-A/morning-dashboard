@@ -102,13 +102,18 @@ export function isOverdue(task: Task, now: Date): boolean {
   return !task.completedAt && !!task.dueAt && Date.parse(task.dueAt) < now.getTime();
 }
 
-/** Open tasks, most urgent first: overdue, then priority, then earliest deadline. */
+/**
+ * Open tasks, most urgent first: overdue, then due today, then priority, then earliest deadline.
+ * Today's deadlines come before priority, so an undated "high" task cannot hide them.
+ */
 export function rankTasks(tasks: Task[], now: Date): Task[] {
   const due = (t: Task) => (t.dueAt ? Date.parse(t.dueAt) : Infinity);
+  const endToday = addDays(startOfDay(now), 1).getTime();
   return tasks
     .filter((t) => !t.completedAt)
     .sort((a, b) =>
       Number(isOverdue(b, now)) - Number(isOverdue(a, now)) ||
+      Number(due(b) < endToday) - Number(due(a) < endToday) ||
       WEIGHT[b.priority] - WEIGHT[a.priority] ||
       (due(a) === due(b) ? a.id - b.id : due(a) - due(b)),
     );

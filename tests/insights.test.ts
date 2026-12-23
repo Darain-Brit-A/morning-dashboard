@@ -85,6 +85,14 @@ describe('tasks', () => {
     ], at(10));
     assert.deepEqual(ranked.map((t) => t.id), [1, 3, 2]);
   });
+  it('puts a deadline today ahead of higher priority work that is not due', () => {
+    const ranked = rankTasks([
+      task({ id: 1, priority: 'high' }),
+      task({ id: 2, priority: 'high', dueAt: iso(20) }),
+      task({ id: 3, priority: 'low', dueAt: iso(10, 17) }),
+    ], at(10));
+    assert.deepEqual(ranked.map((t) => t.id), [3, 2, 1]);
+  });
   it('handles an empty completion rate', () => {
     assert.equal(completionRate([]).percent, 0);
     assert.equal(completionRate([task({ completedAt: iso(1) }), task({}), task({})]).percent, 33);
