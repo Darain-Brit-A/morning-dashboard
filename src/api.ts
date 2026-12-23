@@ -17,7 +17,7 @@ export class ApiError extends Error {
 type Tables = Database['public']['Tables'];
 type Body = Record<string, unknown>;
 const STALE_MS = 15 * 60_000;
-const FEED_COLUMNS = 'id, user_id, name, host, ics, last_synced_at, last_error';
+const FEED_COLUMNS = 'id, user_id, name, host, last_synced_at, last_error';
 const UNREACHABLE = 'Cannot reach the server. Check your connection.';
 
 function fail(error: { message: string; code?: string }): never {
@@ -134,6 +134,17 @@ async function readFeeds() {
 // The calendar parser is large, so it is only fetched once a calendar is actually connected.
 const calendars = () => import('../shared/ics.ts');
 
+// A calendar file can be megabytes, so it is only downloaded again after it has been synced.
+const files = new Map<number, { synced: string | null; ics: string }>();
+
+async function feedFile(feed: { id: number; last_synced_at: string | null }) {
+  const kept = files.get(feed.id);
+  if (kept && kept.synced === feed.last_synced_at) return kept.ics;
+  const row = unwrap(await supabase.from('feeds').select('ics').eq('id', feed.id).single());
+  files.set(feed.id, { synced: feed.last_synced_at, ics: row.ics });
+  return row.ics;
+}
+
 // Remembered so that a refresh which keeps failing is not retried on every read.
 const attempted = new Map<number, number>();
 
@@ -157,9 +168,9 @@ async function listEvents(from: Date, to: Date): Promise<CalendarEvent[]> {
     return s < to.getTime() && (f > from.getTime() || s >= from.getTime());
   });
   for (const feed of feeds) {
-    const { expandCalendar } = await calendars();
+    const [{ expandCalendar }, ics] = await Promise.all([calendars(), feedFile(feed)]);
     try {
-      events.push(...expandCalendar(feed.ics, from, to, feed));
+      events.push(...expandCalendar(ics, from, to, feed));
     } catch {
       // One malformed calendar must not hide all the others.
       await supabase.from('feeds').update({ last_error: 'Some events in this calendar could not be read' }).eq('id', feed.id);

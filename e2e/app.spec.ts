@@ -323,6 +323,21 @@ test('opening with no connection says so and recovers, rather than asking to sig
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
 });
 
+test('a connected calendar file is downloaded once, not on every read', async ({ page }) => {
+  let downloads = 0;
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (r.method() === 'GET' && url.pathname === '/rest/v1/feeds' && url.searchParams.get('select')?.includes('ics')) downloads++;
+  });
+  await signIn(page);
+  await expect.poll(() => downloads).toBe(1);
+  await go(page, 'Calendar');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(page.getByRole('button', { name: /Imported focus block/ })).toBeVisible();
+  expect(downloads).toBe(1);
+});
+
 test('every page passes an accessibility scan, light and dark', async ({ page }) => {
   test.setTimeout(90_000);
   const scan = async (where: string) => {
