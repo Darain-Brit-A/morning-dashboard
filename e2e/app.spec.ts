@@ -72,6 +72,9 @@ test('tasks, goals, capture and reminders work and persist', async ({ page }) =>
   await page.getByRole('button', { name: 'Add goal' }).click();
   await page.getByRole('checkbox', { name: 'Complete goal Finish the launch plan' }).click();
 
+  // A task is what gets captured most, so it is the starting kind, and a day without a time reads as a day.
+  await page.getByLabel('Capture text').fill('Buy stamps tomorrow');
+  await expect(page.getByText('Buy stamps · Medium priority · due Tomorrow', { exact: true })).toBeVisible();
   await page.getByLabel('Capture text').fill('Idea: walking meetings on Fridays');
   await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Idea' }).click();
   await page.getByRole('button', { name: 'Save idea' }).click();

@@ -14,6 +14,12 @@ export function relativeDay(date: Date, now = new Date()): string {
 }
 export const when = (iso: string, now = new Date()) => `${relativeDay(new Date(iso), now)}, ${time(iso)}`;
 
+/** A deadline. 11:59 PM stands for "some time that day", so only the day is shown. */
+export function deadline(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  return d.getHours() === 23 && d.getMinutes() === 59 ? relativeDay(d, now) : when(iso, now);
+}
+
 export function eventTime(e: CalendarEvent): string {
   if (e.allDay) {
     const last = addDays(parseDay(e.end), -1);

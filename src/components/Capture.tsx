@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { parseQuickAdd } from '../../shared/quickadd.ts';
 import type { NoteKind } from '../../shared/types.ts';
-import { fromLocalInput, when } from '../format.ts';
+import { deadline, fromLocalInput } from '../format.ts';
 import { useStore } from '../store.tsx';
 import { PRIORITY, REPEAT } from './Tasks.tsx';
 import { Field, Segmented } from './ui.tsx';
@@ -9,7 +9,7 @@ import { Field, Segmented } from './ui.tsx';
 export type CaptureKind = 'task' | NoteKind;
 const KINDS = [['task', 'Task'], ['note', 'Note'], ['idea', 'Idea'], ['reminder', 'Reminder'], ['info', 'Info']] as const;
 
-export function Capture({ initial = 'note', onSaved }: { initial?: CaptureKind; onSaved?: () => void }) {
+export function Capture({ initial = 'task', onSaved }: { initial?: CaptureKind; onSaved?: () => void }) {
   const { create, notify, now } = useStore();
   const [kind, setKind] = useState<CaptureKind>(initial);
   const [body, setBody] = useState('');
@@ -47,7 +47,7 @@ export function Capture({ initial = 'note', onSaved }: { initial?: CaptureKind; 
       {parsed && (
         <p className="hint" role="status">
           {parsed.title} · {PRIORITY[parsed.priority]} priority
-          {parsed.dueAt && ` · due ${when(parsed.dueAt, now)}`}
+          {parsed.dueAt && ` · due ${deadline(parsed.dueAt, now)}`}
           {parsed.repeat && ` · ${REPEAT[parsed.repeat].toLowerCase()}`}
         </p>
       )}

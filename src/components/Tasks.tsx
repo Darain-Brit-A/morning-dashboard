@@ -2,7 +2,7 @@ import { Bell, Check, Pencil, Repeat as RepeatIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { isOverdue } from '../../shared/insights.ts';
 import type { Priority, Repeat, Task } from '../../shared/types.ts';
-import { fromLocalInput, toLocalInput, when } from '../format.ts';
+import { deadline, fromLocalInput, toLocalInput, when } from '../format.ts';
 import { useStore } from '../store.tsx';
 import { DeleteButton, Empty, Field, Modal } from './ui.tsx';
 
@@ -32,7 +32,7 @@ export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; emp
               <div className="meta">
                 <span className={`priority ${t.priority}`}>{PRIORITY[t.priority]}</span>
                 {t.dueAt && (
-                  <span className={isOverdue(t, now) ? 'late' : ''}>{isOverdue(t, now) ? 'Overdue: ' : 'Due '}{when(t.dueAt, now)}</span>
+                  <span className={isOverdue(t, now) ? 'late' : ''}>{isOverdue(t, now) ? 'Overdue: ' : 'Due '}{deadline(t.dueAt, now)}</span>
                 )}
                 {t.repeat && <span><RepeatIcon size={12} /> {REPEAT[t.repeat]}</span>}
                 {t.remindAt && !t.remindedAt && !t.completedAt && <span><Bell size={12} /> {when(t.remindAt, now)}</span>}

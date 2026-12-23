@@ -9,7 +9,7 @@ import { EventDialog } from '../components/Events.tsx';
 import { ReadOnlyEvent } from '../components/ReadOnlyEvent.tsx';
 import { CheckButton, TaskDialog, TaskList } from '../components/Tasks.tsx';
 import { DeleteButton, Empty, Panel } from '../components/ui.tsx';
-import { eventTime, relativeDay, time, when } from '../format.ts';
+import { deadline, eventTime, relativeDay, time } from '../format.ts';
 import { useStore } from '../store.tsx';
 
 function describe({ code, isDay }: Weather) {
@@ -179,7 +179,7 @@ export function TodayPage() {
             {brief.overdue.length > 0 && (
               <div className="brief alert">
                 <h3><AlertTriangle size={15} /> Overdue</h3>
-                <ul>{brief.overdue.map((t) => <li key={t.id}>{t.title} <span className="muted">was due {when(t.dueAt!, now)}</span></li>)}</ul>
+                <ul>{brief.overdue.map((t) => <li key={t.id}>{t.title} <span className="muted">was due {deadline(t.dueAt!, now)}</span></li>)}</ul>
                 {movable.length > 0 && <button type="button" className="btn small" disabled={moving} onClick={() => void moveOverdue()}>Move to today</button>}
               </div>
             )}
@@ -198,7 +198,7 @@ export function TodayPage() {
             {brief.dueToday.length + brief.upcoming.length > 0 && (
               <div className="brief">
                 <h3><CalendarClock size={15} /> Coming deadlines</h3>
-                <ul>{[...brief.dueToday, ...brief.upcoming].slice(0, 6).map((t) => <li key={t.id}>{t.title} <span className="muted">{when(t.dueAt!, now)}</span></li>)}</ul>
+                <ul>{[...brief.dueToday, ...brief.upcoming].slice(0, 6).map((t) => <li key={t.id}>{t.title} <span className="muted">{deadline(t.dueAt!, now)}</span></li>)}</ul>
               </div>
             )}
             {pinned.length > 0 && (
