@@ -32,7 +32,7 @@ export function DayRibbon({ events, now, weather, onSelect }: {
   const rise = x(clock(weather?.sunrise, 6.5));
   const set = x(clock(weather?.sunset, 18.5));
   const clashing = new Set(findConflicts(today).flat().map((e) => e.id));
-  const lanes = Math.max(1, ...placed.map((p) => p.lane + 1));
+  const lanes = Math.max(0, ...placed.map((p) => p.lane + 1));
   const current = hourOf(now.getTime());
   const sky = `linear-gradient(90deg, var(--night) 0%, var(--dawn) ${rise}%, var(--noon) ${(rise + set) / 2}%, var(--dusk) ${set}%, var(--night) 100%)`;
   const ticks = [];
@@ -50,6 +50,10 @@ export function DayRibbon({ events, now, weather, onSelect }: {
     <div className="ribbon-scroll" ref={scroller}>
       <div className="ribbon">
         <div className="sky" style={{ backgroundImage: sky }}>
+          {current > first && <div className="elapsed" style={{ width: `${position}%` }} />}
+          {/* Only real times are labelled: without a place there is no sunrise to report. */}
+          {weather && <span className="solar" style={{ left: `${rise}%` }}>Sunrise {time(weather.sunrise)}</span>}
+          {weather && <span className="solar" style={{ left: `${set}%` }}>Sunset {time(weather.sunset)}</span>}
           {current >= first && current <= last && (
             <div className="sun" style={{ left: `${x(current)}%` }}>
               <span>{time(now)}</span>
