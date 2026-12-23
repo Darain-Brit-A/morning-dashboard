@@ -1,4 +1,5 @@
 // The screens talk in small REST-style calls; this file answers them with Supabase and Open-Meteo.
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { eventRange } from '../shared/insights.ts';
 import { nextDue } from '../shared/quickadd.ts';
 import type { CalendarEvent, Feed, Goal, Location, Note, Repeat, Task, User, Weather } from '../shared/types.ts';
@@ -43,7 +44,9 @@ async function every<T>(page: (from: number, to: number) => PromiseLike<{ data: 
 }
 
 async function userId() {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  // An expired token that could not be renewed for lack of a connection is still a signed-in user.
+  if (error && isAuthRetryableFetchError(error)) throw new ApiError(0, UNREACHABLE);
   if (!data.session) throw new ApiError(401, 'Sign in to continue');
   return data.session.user;
 }

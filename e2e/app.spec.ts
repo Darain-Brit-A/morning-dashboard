@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { db, mockSupabase } from './supabase.mock.ts';
+import { db, mockSupabase, SUPABASE_URL } from './supabase.mock.ts';
 
 const account = { name: 'Sam Rivera', email: 'sam@example.test', password: 'a-long-test-password' };
 const SHOTS = process.env.SHOTS_DIR;
@@ -303,6 +303,24 @@ test('date forms keep an event’s length and never drop a half-typed date', asy
   await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Finish the date and time');
   expect(db.tables.tasks!.some((t) => t.title === 'Renew the passport')).toBe(false);
+});
+
+test('opening with no connection says so and recovers, rather than asking to sign in', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  // The sign-in token has expired overnight and the server cannot be reached to renew it.
+  await page.evaluate(() => {
+    const key = 'morning-dashboard-auth';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1 }));
+  });
+  const down = (route: import('@playwright/test').Route) => route.abort('internetdisconnected');
+  await context.route(`${SUPABASE_URL}/**`, down);
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Cannot reach the server', { timeout: 45_000 });
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeHidden();
+  await context.unroute(`${SUPABASE_URL}/**`, down);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
 });
 
 test('every page passes an accessibility scan, light and dark', async ({ page }) => {

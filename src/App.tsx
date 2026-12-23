@@ -24,6 +24,7 @@ const ROUTES = [
   { path: 'settings', label: 'Settings', Icon: Settings, Page: SettingsPage },
 ];
 
+const reload = () => location.reload();
 const currentPath = () => location.hash.replace(/^#\/?/, '');
 
 function Shell() {
@@ -124,6 +125,13 @@ export function App() {
     return () => listener.subscription.unsubscribe();
   }, [setUser]);
 
+  // A failed start tries again by itself as soon as the connection is back.
+  useEffect(() => {
+    if (!error) return;
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [error]);
+
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
     const change = () => { if (user?.theme === 'system') applyTheme('system'); };
@@ -131,7 +139,15 @@ export function App() {
     return () => media.removeEventListener('change', change);
   }, [user?.theme]);
 
-  if (error) return <p className="empty" role="alert">{error}</p>;
+  if (error) {
+    return (
+      <div className="empty" role="alert">
+        <p>{error}</p>
+        {/* A full reload: the sign-in library remembers a failed renewal for a while. */}
+        <button type="button" className="btn" onClick={reload}>Try again</button>
+      </div>
+    );
+  }
   if (user === undefined) return <p className="empty" role="status">Loading…</p>;
   if (recovering) return <AuthPage recovering onSignedIn={(u) => { setRecovering(false); setUser(u); }} />;
   if (!user) return <AuthPage onSignedIn={setUser} />;
