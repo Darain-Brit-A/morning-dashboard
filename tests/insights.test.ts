@@ -90,6 +90,14 @@ describe('calendar', () => {
     const night = event('n', iso(5, 23), iso(6, 1));
     assert.equal(eventsOn([night], at(5)).length + eventsOn([night], at(6)).length, 2);
   });
+  it('keeps today’s reminders in the briefing after they fired', () => {
+    const tasks = [
+      task({ title: 'fired', remindAt: iso(5, 7), remindedAt: iso(5, 7) }),
+      task({ id: 2, title: 'later', remindAt: iso(5, 20) }),
+      task({ id: 3, title: 'old', remindAt: iso(3), remindedAt: iso(3) }),
+    ];
+    assert.deepEqual(buildBriefing(at(5, 8), tasks, [], []).reminders.map((r) => r.text), ['fired']);
+  });
   it('summarises the day', () => {
     const brief = buildBriefing(at(5, 8), [task({ title: 'Ship', dueAt: iso(4) }), task({ id: 2, dueAt: iso(7) })], [a, b], []);
     assert.equal(brief.overdue.length, 1);

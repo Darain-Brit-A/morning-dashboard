@@ -12,8 +12,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => { dialog.close(); opener?.focus(); };
   }, []);
   return (
-    <dialog ref={ref} className="modal" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className="modal" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="modal-body">
         <header className="row between">
           <h2 id={id}>{title}</h2>

@@ -51,9 +51,13 @@ function Goals() {
   const { goals, now, create, update, remove } = useStore();
   const [title, setTitle] = useState('');
   const today = goals.filter((g) => g.date === dayKey(now));
+  const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (title.trim() && (await create('goals', { title, date: dayKey(now) }))) setTitle('');
+    if (busy || !title.trim()) return;
+    setBusy(true);
+    if (await create('goals', { title, date: dayKey(now) })) setTitle('');
+    setBusy(false);
   }
   return (
     <Panel title="Today’s goals">
@@ -69,7 +73,7 @@ function Goals() {
       </ul>
       <form className="row inline-add" onSubmit={submit}>
         <input aria-label="New goal" placeholder="Add a goal" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-        <button className="btn" disabled={!title.trim()}>Add goal</button>
+        <button className="btn" disabled={busy || !title.trim()}>Add goal</button>
       </form>
     </Panel>
   );

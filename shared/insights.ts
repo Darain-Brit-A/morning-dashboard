@@ -168,9 +168,12 @@ export function buildBriefing(now: Date, tasks: Task[], events: CalendarEvent[],
   const upcoming = dueIn(endToday, now.getTime() + 7 * DAY_MS);
   const meetings = eventsOn(events, now);
   const conflicts = findConflicts(meetings);
+  // Everything that came due today stays listed, whether or not its pop-up has already fired.
+  const today = startOfDay(now).getTime();
+  const cameDue = (at: string | null) => !!at && Date.parse(at) >= today && Date.parse(at) <= now.getTime();
   const reminders = [
-    ...dueReminders(tasks.filter((t) => !t.completedAt), now).map((t) => ({ key: `t${t.id}`, text: t.title })),
-    ...dueReminders(notes, now).map((n) => ({ key: `n${n.id}`, text: n.body })),
+    ...tasks.filter((t) => !t.completedAt && cameDue(t.remindAt)).map((t) => ({ key: `t${t.id}`, text: t.title })),
+    ...notes.filter((n) => cameDue(n.remindAt)).map((n) => ({ key: `n${n.id}`, text: n.body })),
   ];
 
   const parts = [

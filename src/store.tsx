@@ -22,13 +22,23 @@ function useData(user: User, setUser: (u: User | null) => void) {
   const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
   const notify = useCallback((text: string, tone: Toast['tone'] = 'info') => {
     const id = ++nextToast.current;
-    setToasts((list) => [...list.slice(-3), { id, text, tone }]);
+    // Reminders stay until dismissed; only older passing messages are trimmed.
+    setToasts((list) => {
+      const passing = list.filter((t) => t.tone !== 'reminder').slice(-2);
+      return [...list.filter((t) => t.tone === 'reminder' || passing.includes(t)), { id, text, tone }];
+    });
     if (tone !== 'reminder') setTimeout(() => dismiss(id), 5000);
   }, [dismiss]);
 
+  // Bumped around every change, so a reload that overlaps one is not allowed to undo it.
+  const changes = useRef(0);
   const load = useCallback(async () => {
     try {
-      const [tasks, goals, notes] = await Promise.all([api<Task[]>('/tasks'), api<Goal[]>('/goals'), api<Note[]>('/notes')]);
+      let seen: number, tasks: Task[], goals: Goal[], notes: Note[];
+      do {
+        seen = changes.current;
+        [tasks, goals, notes] = await Promise.all([api<Task[]>('/tasks'), api<Goal[]>('/goals'), api<Note[]>('/notes')]);
+      } while (seen !== changes.current);
       setData({ tasks, goals, notes });
       setStatus('ready');
     } catch {
@@ -61,14 +71,14 @@ function useData(user: User, setUser: (u: User | null) => void) {
   }, [today, eventsVersion]);
 
   const locationKey = JSON.stringify([user.location, user.units]);
-  const hour = now.getHours();
+  const quarter = Math.floor(now.getTime() / 900_000);
   useEffect(() => {
     let stale = false;
     api<Weather | null>('/weather')
       .then((w) => { if (!stale) setWeather({ data: w, error: '', loading: false }); })
       .catch((err: Error) => { if (!stale) setWeather({ data: null, error: err.message, loading: false }); });
     return () => { stale = true; };
-  }, [locationKey, hour]);
+  }, [locationKey, quarter]);
 
   /** Runs a request and reports failures as a toast. Resolves to false if it failed. */
   const attempt = useCallback(async (work: () => Promise<unknown>) => {
@@ -82,21 +92,26 @@ function useData(user: User, setUser: (u: User | null) => void) {
   }, [notify]);
 
   const actions = useMemo(() => {
-    const patch = <K extends Resource>(key: K, change: (list: Item[K][]) => Item[K][]) =>
+    const patch = <K extends Resource>(key: K, change: (list: Item[K][]) => Item[K][]) => {
+      changes.current++;
       setData((d) => ({ ...d, [key]: change(d[key] as Item[K][]) }));
+    };
     return {
       create: <K extends Resource>(key: K, body: object) =>
         attempt(async () => {
+          changes.current++;
           const item = await api<Item[K]>(`/${key}`, 'POST', body);
           patch(key, (list) => (key === 'goals' ? [...list, item] : [item, ...list]));
         }),
       update: <K extends Resource>(key: K, id: number, body: object) =>
         attempt(async () => {
+          changes.current++;
           const item = await api<Item[K]>(`/${key}/${id}`, 'PATCH', body);
           patch(key, (list) => list.map((x) => (x.id === id ? item : x)));
         }),
       remove: (key: Resource, id: number) =>
         attempt(async () => {
+          changes.current++;
           await api(`/${key}/${id}`, 'DELETE');
           patch(key, (list) => list.filter((x) => x.id !== id));
         }),
