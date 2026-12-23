@@ -6,6 +6,15 @@ import { Field, Panel, Segmented } from '../components/ui.tsx';
 import { useStore } from '../store.tsx';
 import { applyTheme } from '../theme.ts';
 
+async function exportData() {
+  const data = await api<object>('/account/export');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.download = 'morning-dashboard-export.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 function PasswordForm() {
   const { attempt, notify } = useStore();
   const [current, setCurrent] = useState('');
@@ -106,7 +115,7 @@ export function SettingsPage() {
           </Panel>
           <Panel title="Your data">
             <div className="row wrap">
-              <a className="btn" href="/api/account/export" download>Export as JSON</a>
+              <button type="button" className="btn" onClick={() => void attempt(exportData)}>Export as JSON</button>
               <button type="button" className="btn" onClick={() => void attempt(async () => { await api('/auth/logout', 'POST'); setUser(null); })}><LogOut size={16} /> Sign out</button>
             </div>
             <form className="stack" onSubmit={(e) => { e.preventDefault(); void attempt(async () => { await api('/account', 'DELETE', { password }); setUser(null); }); }}>

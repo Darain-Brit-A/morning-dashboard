@@ -11,6 +11,7 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (u: User) => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     api<{ allowRegistration: boolean }>('/auth/config').then((c) => setCanRegister(c.allowRegistration)).catch(() => {});
@@ -23,9 +24,14 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (u: User) => void }) {
     if (mode === 'register' && password.length < 10) return setError('Use a password of at least 10 characters.');
     if (!password) return setError('Enter your password.');
     setError('');
+    setNotice('');
     setBusy(true);
     try {
-      onSignedIn(await api<User>(`/auth/${mode}`, 'POST', mode === 'register' ? { name, email, password } : { email, password }));
+      const user = await api<User | null>(`/auth/${mode}`, 'POST', mode === 'register' ? { name, email, password } : { email, password });
+      if (user) return onSignedIn(user);
+      setNotice(`Check ${email.trim()} for a confirmation link, then sign in here.`);
+      setMode('login');
+      setBusy(false);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -44,6 +50,7 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (u: User) => void }) {
           <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
         </Field>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         <button className="btn primary" disabled={busy}>{mode === 'login' ? 'Sign in' : 'Create account'}</button>
         {canRegister && (
           <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>

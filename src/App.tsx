@@ -12,6 +12,7 @@ import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TodayPage } from './pages/Today.tsx';
 import { DataProvider, useStore } from './store.tsx';
+import { supabase } from './supabase.ts';
 import { applyTheme } from './theme.ts';
 
 const ROUTES = [
@@ -51,7 +52,7 @@ function Shell() {
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')!.focus(); }}>Skip to content</a>
       <aside className="sidebar">
-        <div className="brand"><img src="/favicon.svg" alt="" width={28} height={28} /> <span>Morning</span></div>
+        <div className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} /> <span>Morning</span></div>
         <button type="button" className="btn primary capture-btn" onClick={() => setCapturing(true)} aria-label="Quick capture">
           <Plus size={18} /> <span>Capture</span> <kbd>C</kbd>
         </button>
@@ -109,13 +110,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') setUser(null);
+    });
     api<User>('/account').then(setUser).catch((err: ApiError) => {
       if (err.status === 401) setUser(null);
       else setError(err.message);
     });
-    const out = () => setUser(null);
-    window.addEventListener('signed-out', out);
-    return () => window.removeEventListener('signed-out', out);
+    return () => listener.subscription.unsubscribe();
   }, [setUser]);
 
   useEffect(() => {

@@ -14,5 +14,5 @@
     "noUncheckedSideEffectImports": false,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "shared", "tests", "e2e", "*.ts"]
+  "include": ["src", "shared", "tests", "e2e", "supabase/functions/app/net.ts", "*.ts"]
 }

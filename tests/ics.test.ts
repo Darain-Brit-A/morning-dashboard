@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { expandCalendar } from '../server/lib/ics.ts';
-import { checkFeedUrl, isPublicAddress } from '../server/lib/safeFetch.ts';
+import { expandCalendar } from '../shared/ics.ts';
+import { checkFeedUrl, isPublicAddress } from '../supabase/functions/app/net.ts';
 
 const calendar = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR'].join('\r\n');
 const vevent = (...lines: string[]) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');

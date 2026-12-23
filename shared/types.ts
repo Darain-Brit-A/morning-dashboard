@@ -4,7 +4,7 @@ export type Theme = 'system' | 'light' | 'dark';
 
 export interface Location { name: string; latitude: number; longitude: number }
 export interface User {
-  id: number;
+  id: string;
   email: string;
   name: string;
   theme: Theme;

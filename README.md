@@ -1,6 +1,8 @@
 # Morning Dashboard
 
-A self-hosted command center for your day: priorities, goals, calendar, briefing, notes, weather and productivity trends.
+A personal command center for your day: priorities, goals, calendar, briefing, notes, weather and productivity trends.
+
+**Live:** <https://darain-brit-a.github.io/morning-dashboard/>
 
 ## Features
 
@@ -10,31 +12,46 @@ A self-hosted command center for your day: priorities, goals, calendar, briefing
 - **Briefing**: overdue tasks, upcoming deadlines, conflicts, due reminders and pinned information.
 - **Notes**: notes, ideas, reminders and reference info. Press `C` anywhere to capture.
 - **Analytics**: daily productivity score, completed against planned, 7 and 30 day trends.
-- Light, dark and system themes, desktop and mobile layouts, accounts with data export and deletion.
+- Light, dark and system themes, desktop and mobile layouts, data export and account deletion.
 
-## Requirements
+## How it is hosted
 
-Node.js 24 or newer. No database server and no API keys: data is stored in SQLite (built into Node) and weather comes from [Open-Meteo](https://open-meteo.com/).
+| Part | Where |
+| --- | --- |
+| Web app (static files) | GitHub Pages |
+| Sign-in and database | Supabase (Postgres with row level security) |
+| Calendar downloads and account deletion | Supabase Edge Function `app` |
+| Weather | [Open-Meteo](https://open-meteo.com/), called from the browser |
 
-## Setup
+## Run it locally
+
+Needs Node.js 24 or newer.
 
 ```sh
 npm install
-npm run build
-npm start
-```
-
-Open <http://127.0.0.1:3001> and create an account. Then set your city under **Settings** to see the weather.
-
-Configuration is optional. To change it, copy `.env.example` to `.env`; each variable is described there.
-
-### Development
-
-```sh
 npm run dev
 ```
 
-The app runs at <http://localhost:5173> with hot reload; the API runs on port 3001.
+Open <http://localhost:5173>. It uses the same Supabase project as the live site, so your data is the same.
+
+## Deploy
+
+```sh
+npm run deploy
+```
+
+This builds the app and replaces the `gh-pages` branch, which GitHub Pages serves.
+
+## Using your own Supabase project
+
+1. Create a project and run `supabase/migrations/0001_init.sql` in its SQL editor.
+2. Deploy `supabase/functions/app` with JWT verification off (the function checks the sign-in itself), and change the `ORIGINS` list in it to your site.
+3. Copy `.env.example` to `.env.local` and fill in your project URL and publishable key.
+4. Under **Authentication → URL Configuration**, set the Site URL to your site's address.
+
+## Accounts
+
+Sign-up is closed by a database trigger: only the first account can register. To let someone else in, add their address (lower case) to the `allowed_emails` table in the Supabase dashboard.
 
 ## Connecting a calendar
 
@@ -50,41 +67,26 @@ Subscriptions are read-only and refresh when they are more than 15 minutes old. 
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | API and web app with reload |
+| `npm run dev` | Web app with reload |
 | `npm run build` | Type-check and build into `dist/` |
-| `npm start` | Serve the built app and API |
+| `npm run deploy` | Build and publish to GitHub Pages |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript |
-| `npm test` | Unit and API tests (temporary database) |
-| `npm run test:e2e` | Browser tests with Playwright, using installed Chrome (`PW_CHANNEL=msedge` for Edge) |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Browser tests with installed Chrome, against an in-memory stand-in for Supabase (`LIVE=1` adds a real weather check) |
 
-Set `LIVE=1` when running the browser tests to include the check against the real weather and calendar services.
+## Productivity score
 
-## How it works
-
-```
-shared/   types and pure logic: scoring, briefing, conflicts, reminders
-server/   Express API, authentication, SQLite, iCal parsing, weather proxy
-src/      React app
-tests/    unit and API tests
-e2e/      browser tests
-```
-
-The **productivity score** is the priority-weighted share of a day's plan that got done (High 3, Medium 2, Low 1, goal 2). A task is in a day's plan if you completed it that day, or if it was due by then and still open. Days with nothing planned have no score. Because scores come from your current tasks, deleting a task also removes it from past days.
+The priority-weighted share of a day's plan that got done (High 3, Medium 2, Low 1, goal 2). A task is in a day's plan if you completed it that day, or if it was due by then and still open. Days with nothing planned have no score. Deleting a task also removes it from past days.
 
 ## Security and privacy
 
-- Passwords are hashed with scrypt. Sessions are random tokens, stored hashed, in `HttpOnly`, `SameSite=Lax` cookies.
-- Every record is scoped to its owner. Input is validated with Zod and all SQL is parameterized.
-- Sign-in attempts are rate limited, cross-site writes are refused, and a strict Content Security Policy is set.
-- Calendar addresses must be HTTPS and resolve to public hosts. They are never sent back to the browser.
-- The database file is not encrypted, and it holds your calendar addresses. Protect `data/` accordingly.
-- Weather requests send rounded coordinates (or your city search) to Open-Meteo.
-
-The server listens on `127.0.0.1` by default. To reach it from your phone or elsewhere, put it behind an HTTPS reverse proxy, set `TRUST_PROXY=1`, and set `ALLOW_REGISTRATION=false` once your account exists.
+- The publishable key in the app is public by design. Row level security limits every signed-in user to their own rows, and anonymous visitors can read nothing.
+- Calendar addresses must be HTTPS and resolve to public hosts. The browser can never read them back.
+- The sign-in session is kept in the browser's local storage, which other sites under the same `github.io` account could read. Do not host untrusted pages there.
+- Your tasks, notes and events are stored on Supabase's servers. Weather requests send rounded coordinates (or your city search) to Open-Meteo.
 
 ## Limitations
 
 - Reminders appear only while the dashboard is open in a browser tab.
-- There is no password reset, as the app sends no email. You can change your password under **Settings** while signed in.
-- To back up, stop the server and copy the `data/` folder.
+- There is no "forgot password" screen. You can change your password under **Settings** while signed in.
+- Supabase pauses free projects after a period without use; restore it from the Supabase dashboard.

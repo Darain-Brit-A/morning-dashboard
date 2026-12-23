@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { db, mockSupabase } from './supabase.mock.ts';
 
 const account = { name: 'Sam Rivera', email: 'sam@example.test', password: 'a-long-test-password' };
 const SHOTS = process.env.SHOTS_DIR;
@@ -31,6 +32,7 @@ async function signIn(page: Page) {
 }
 
 test.describe.configure({ mode: 'serial' });
+test.beforeEach(({ context }) => mockSupabase(context));
 
 test('sign-up validates and creates an account', async ({ page }) => {
   const errors = watchErrors(page);
@@ -144,7 +146,7 @@ test('calendar shows events, conflicts and imported files', async ({ page }) => 
 test('unfinished goals carry over to today', async ({ page }) => {
   await signIn(page);
   const yesterday = local(-24).slice(0, 10);
-  await page.request.post('/api/goals', { data: { title: 'Draft the roadmap', date: yesterday } });
+  db.tables.goals!.push({ id: db.nextId++, user_id: db.users[0]!.id, date: yesterday, title: 'Draft the roadmap', done: false });
   await page.reload();
   await page.getByRole('button', { name: /Carry over 1 unfinished goal from Yesterday/ }).click();
   await expect(page.getByRole('checkbox', { name: 'Complete goal Draft the roadmap' })).toBeVisible();
@@ -195,22 +197,51 @@ test('a narrow ribbon starts near the current time', async ({ page }) => {
   await expect(page.locator('.sun')).toBeInViewport();
 });
 
-// Talks to real services (Open-Meteo and a public Google calendar). Run with LIVE=1.
-test('live weather and calendar subscription', async ({ page }) => {
+test('closed sign-up, export, password change and account deletion', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByLabel('Name').fill('Stranger');
+  await page.getByLabel('Email').fill('stranger@example.test');
+  await page.getByLabel('Password').fill('another-long-password');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Sign-up is closed on this dashboard');
+  errors.length = 0; // the refused request is logged by the browser
+
+  await signIn(page);
+  await go(page, 'Settings');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export as JSON' }).click();
+  expect((await download).suggestedFilename()).toBe('morning-dashboard-export.json');
+
+  const next = 'an-even-longer-password';
+  await page.getByLabel('Current password').fill(account.password);
+  await page.getByLabel('New password, at least 10 characters').fill(next);
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByText('Password changed.')).toBeVisible();
+
+  await page.getByLabel('Password, to delete your account and all its data').fill(next);
+  await page.getByRole('button', { name: 'Delete account permanently' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  expect(db.users).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+// Talks to the real weather service. Run with LIVE=1.
+test('live weather', async ({ page }) => {
   test.skip(!process.env.LIVE, 'needs internet access');
   const errors = watchErrors(page);
-  await signIn(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByLabel('Name').fill(account.name);
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await go(page, 'Settings');
   await page.getByLabel('City').fill('London');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('button', { name: /London.*United Kingdom/ }).first().click();
-  await go(page, 'Calendar');
-  await page.getByLabel('Calendar name').fill('Holidays');
-  await page.getByLabel('Calendar address').fill('https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics');
-  await page.getByRole('button', { name: 'Connect calendar' }).click();
-  await expect(page.getByText('calendar.google.com')).toBeVisible({ timeout: 20_000 });
   await go(page, 'Today');
   await expect(page.locator('.temp')).toContainText('°C', { timeout: 20_000 });
-  await shot(page, '10-live');
   expect(errors).toEqual([]);
 });

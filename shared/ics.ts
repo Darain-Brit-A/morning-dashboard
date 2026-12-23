@@ -1,6 +1,5 @@
 import ICAL from 'ical.js';
-import type { CalendarEvent } from '../../shared/types.ts';
-import { HttpError } from './http.ts';
+import type { CalendarEvent } from './types.ts';
 
 const MAX_STEPS = 20_000;
 const MAX_RESULTS = 2000;
@@ -11,13 +10,10 @@ function load(ics: string): ICAL.Component {
     if (root.name !== 'vcalendar') throw new Error('not a calendar');
     return root;
   } catch {
-    throw new HttpError(422, 'That is not a valid iCalendar (.ics) file');
+    throw new Error('That is not a valid iCalendar (.ics) file');
   }
 }
 
-export function assertCalendar(ics: string): void {
-  load(ics);
-}
 
 const dateOnly = (t: ICAL.Time) => t.toString().slice(0, 10);
 
