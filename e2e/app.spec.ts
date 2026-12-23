@@ -256,6 +256,30 @@ test('a tick shows at once, can be undone, and is taken back if saving fails', a
   await expect(stretch).toBeVisible();
 });
 
+test('on a phone the briefing comes first and lists what is still to come', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  // Fixed at 8 in the morning, so the events below are still ahead whenever this runs.
+  const morning = new Date();
+  morning.setHours(8, 0, 0, 0);
+  await page.clock.setFixedTime(morning);
+  await signIn(page);
+  const at = (days: number, hour: number) => new Date(morning.getFullYear(), morning.getMonth(), morning.getDate() + days, hour).toISOString();
+  db.tables.events!.length = 0;
+  db.tables.events!.push({ id: db.nextId++, user_id: db.users[0]!.id, title: 'School run', starts: at(0, 9), ends: at(0, 10), all_day: false, location: '' });
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Still to come today' })).toBeVisible();
+  await expect(page.locator('.day')).toContainText('Next: School run');
+  const top = async (name: string) => (await page.getByRole('heading', { name, exact: true }).boundingBox())!.y;
+  expect(await top('Daily briefing')).toBeLessThan(await top('Priorities'));
+  await shot(page, '11-mobile-morning');
+
+  await page.clock.setFixedTime(new Date(at(0, 22)));
+  db.tables.events!.push({ id: db.nextId++, user_id: db.users[0]!.id, title: 'Dentist', starts: at(1, 9), ends: at(1, 10), all_day: false, location: '' });
+  await page.reload();
+  await expect(page.locator('.day')).toContainText('Tomorrow starts with Dentist');
+});
+
 test('every page passes an accessibility scan, light and dark', async ({ page }) => {
   test.setTimeout(90_000);
   const scan = async (where: string) => {

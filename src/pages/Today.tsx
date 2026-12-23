@@ -1,6 +1,6 @@
-import { AlertTriangle, Bell, CalendarClock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CalendarDays, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { buildBriefing, dayKey, dayStats, goalsToCarryOver, greeting, parseDay, rankTasks, streak } from '../../shared/insights.ts';
+import { addDays, buildBriefing, dayKey, dayStats, eventsOn, goalsToCarryOver, greeting, parseDay, rankTasks, streak } from '../../shared/insights.ts';
 import type { CalendarEvent, Weather } from '../../shared/types.ts';
 import { ScoreRing } from '../components/Charts.tsx';
 import { Capture } from '../components/Capture.tsx';
@@ -131,7 +131,9 @@ export function TodayPage() {
   const listed = new Set(brief.reminders.map((r) => r.key));
   const pinned = notes.filter((n) => (n.pinned || n.kind === 'info') && !listed.has(`n${n.id}`)).slice(0, 3);
   const allDay = brief.meetings.filter((e) => e.allDay);
-  const next = brief.meetings.find((e) => !e.allDay && Date.parse(e.end) > now.getTime());
+  const ahead = brief.meetings.filter((e) => !e.allDay && Date.parse(e.end) > now.getTime());
+  const next = ahead[0];
+  const tomorrow = eventsOn(events, addDays(now, 1)).find((e) => !e.allDay && Date.parse(e.start) > now.getTime());
 
   return (
     <>
@@ -149,7 +151,9 @@ export function TodayPage() {
       <section className="day" aria-label="Today’s schedule">
         <div className="row between wrap">
           <p>
-            {next ? <>Next: <strong>{next.title}</strong> <span className="muted">{eventTime(next)}</span></> : <span className="muted">No more timed events today.</span>}
+            {next
+              ? <>{Date.parse(next.start) <= now.getTime() ? 'Now' : 'Next'}: <strong>{next.title}</strong> <span className="muted">{eventTime(next)}</span></>
+              : <span className="muted">No more timed events today.{tomorrow && ` Tomorrow starts with ${tomorrow.title} at ${time(tomorrow.start)}.`}</span>}
           </p>
           <div className="row wrap">
             {allDay.map((e) => <button type="button" className="chip" key={e.id} onClick={() => setSelected(e)}>All day: {e.title}</button>)}
@@ -159,28 +163,11 @@ export function TodayPage() {
         <DayRibbon events={events} now={now} weather={weather.data} onSelect={setSelected} />
       </section>
 
-      <div className="columns">
-        <div className="stack">
-          <Panel title="Priorities" action={<button type="button" className="btn" onClick={() => setAdding(true)}><Plus size={16} /> Add task</button>}>
-            <TaskList tasks={priorities} compact empty="Nothing open. Add a task to plan your day." />
-          </Panel>
-          <Goals />
-          <Panel title="Quick capture"><Capture /></Panel>
-        </div>
-
-        <div className="stack">
-          <Panel title="Productivity today">
-            <div className="row score">
-              <ScoreRing score={stats.score} />
-              <p className="muted">
-                {stats.planned ? <><strong>{stats.completed} of {stats.planned}</strong> planned items done. High priority counts for more.</> : 'Add a goal or a task with a deadline to get a score.'}
-                {run > 1 && <><br /><strong>{run} days</strong> in a row with something done.</>}
-              </p>
-            </div>
-          </Panel>
-
+      {/* The briefing comes first so that on a phone it is read before anything else. */}
+      <div className="columns today">
+        <div className="stack today-brief">
           <Panel title="Daily briefing">
-            {!brief.overdue.length && !brief.upcoming.length && !brief.dueToday.length && !brief.conflicts.length && !brief.reminders.length && !pinned.length && (
+            {!brief.overdue.length && !brief.upcoming.length && !brief.dueToday.length && !brief.conflicts.length && !brief.reminders.length && !pinned.length && !ahead.length && (
               <Empty>You’re clear. Nothing is overdue or due this week.</Empty>
             )}
             {brief.conflicts.length > 0 && (
@@ -194,6 +181,12 @@ export function TodayPage() {
                 <h3><AlertTriangle size={15} /> Overdue</h3>
                 <ul>{brief.overdue.map((t) => <li key={t.id}>{t.title} <span className="muted">was due {when(t.dueAt!, now)}</span></li>)}</ul>
                 {movable.length > 0 && <button type="button" className="btn small" disabled={moving} onClick={() => void moveOverdue()}>Move to today</button>}
+              </div>
+            )}
+            {ahead.length > 0 && (
+              <div className="brief">
+                <h3><CalendarDays size={15} /> Still to come today</h3>
+                <ul>{ahead.map((e) => <li key={e.id}><span className="muted">{time(e.start)}</span> {e.title}</li>)}</ul>
               </div>
             )}
             {brief.reminders.length > 0 && (
@@ -214,6 +207,26 @@ export function TodayPage() {
                 <ul>{pinned.map((n) => <li key={n.id} className="clamp">{n.body}</li>)}</ul>
               </div>
             )}
+          </Panel>
+        </div>
+
+        <div className="stack today-main">
+          <Panel title="Priorities" action={<button type="button" className="btn" onClick={() => setAdding(true)}><Plus size={16} /> Add task</button>}>
+            <TaskList tasks={priorities} compact empty="Nothing open. Add a task to plan your day." />
+          </Panel>
+          <Goals />
+          <Panel title="Quick capture"><Capture /></Panel>
+        </div>
+
+        <div className="stack today-score">
+          <Panel title="Productivity today">
+            <div className="row score">
+              <ScoreRing score={stats.score} />
+              <p className="muted">
+                {stats.planned ? <><strong>{stats.completed} of {stats.planned}</strong> planned items done. High priority counts for more.</> : 'Add a goal or a task with a deadline to get a score.'}
+                {run > 1 && <><br /><strong>{run} days</strong> in a row with something done.</>}
+              </p>
+            </div>
           </Panel>
         </div>
       </div>

@@ -118,6 +118,10 @@ nav a[aria-current='page'] { color: var(--accent); background: var(--accent-soft
 
 .columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .columns.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.today { grid-template-areas: 'main brief' 'main score'; grid-template-rows: auto 1fr; }
+.today-brief { grid-area: brief; }
+.today-main { grid-area: main; }
+.today-score { grid-area: score; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .panel-head { min-height: 32px; }
 
@@ -225,6 +229,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 
 @media (max-width: 960px) {
   .columns, .columns.even { grid-template-columns: minmax(0, 1fr); }
+  .today { grid-template-areas: 'brief' 'main' 'score'; grid-template-rows: none; }
 }
 @media (max-width: 720px) {
   .shell { display: block; }

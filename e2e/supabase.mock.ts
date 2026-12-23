@@ -54,7 +54,8 @@ async function handle(route: Route) {
     return send(route, 200, session(user));
   }
   if (url.pathname === '/auth/v1/token') {
-    const user = db.users.find((u) => u.email === body.email && u.password === body.password);
+    // The refresh token is the user's id, so tests that move the clock stay signed in.
+    const user = db.users.find((u) => (u.email === body.email && u.password === body.password) || u.id === body.refresh_token);
     return user ? send(route, 200, session(user)) : send(route, 400, { code: 400, msg: 'Invalid login credentials' });
   }
   if (url.pathname === '/auth/v1/recover') return send(route, 200, {});
