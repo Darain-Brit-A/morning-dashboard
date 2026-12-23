@@ -79,6 +79,7 @@ function Shell() {
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.tone}`}>
             <span>{t.text}</span>
+            {t.action && <button type="button" className="btn small" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>}
             <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(t.id)}><X size={15} /></button>
           </div>
         ))}

@@ -3,7 +3,7 @@ import { addDays, dayKey, dueReminders, parseDay, startOfDay } from '../shared/i
 import type { CalendarEvent, Goal, Note, Task, User, Weather } from '../shared/types.ts';
 import { api } from './api.ts';
 
-export interface Toast { id: number; text: string; tone: 'info' | 'error' | 'reminder' }
+export interface Toast { id: number; text: string; tone: 'info' | 'error' | 'reminder'; action?: { label: string; run: () => void } }
 type Resource = 'tasks' | 'goals' | 'notes';
 type Item = { tasks: Task; goals: Goal; notes: Note };
 
@@ -20,14 +20,15 @@ function useData(user: User, setUser: (u: User | null) => void) {
   const today = dayKey(now);
 
   const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
-  const notify = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+  const notify = useCallback((text: string, tone: Toast['tone'] = 'info', action?: Toast['action']) => {
     const id = ++nextToast.current;
     // Reminders stay until dismissed; only older passing messages are trimmed.
     setToasts((list) => {
       const passing = list.filter((t) => t.tone !== 'reminder').slice(-2);
-      return [...list.filter((t) => t.tone === 'reminder' || passing.includes(t)), { id, text, tone }];
+      return [...list.filter((t) => t.tone === 'reminder' || passing.includes(t)), { id, text, tone, action }];
     });
-    if (tone !== 'reminder') setTimeout(() => dismiss(id), 5000);
+    // Longer when there is something to press.
+    if (tone !== 'reminder') setTimeout(() => dismiss(id), action ? 8000 : 5000);
   }, [dismiss]);
 
   // Bumped around every change, so a reload that overlaps one is not allowed to undo it.
@@ -97,12 +98,46 @@ function useData(user: User, setUser: (u: User | null) => void) {
     }
   }, [notify]);
 
+  // Checkboxes still waiting for the server; a second press in the meantime is ignored.
+  const toggling = useRef(new Set<string>());
   const actions = useMemo(() => {
     const patch = <K extends Resource>(key: K, change: (list: Item[K][]) => Item[K][]) => {
       changes.current++;
       setData((d) => ({ ...d, [key]: change(d[key] as Item[K][]) }));
     };
+    const replace = <K extends Resource>(key: K, item: Item[K]) =>
+      patch(key, (list) => list.map((x) => (x.id === item.id ? item : x)));
+    /** Shows a tick at once, then saves it, and puts it back if saving fails. */
+    const tick = async <K extends Resource>(key: K, before: Item[K], shown: Item[K], body: object) => {
+      const tag = `${key}:${before.id}`;
+      if (toggling.current.has(tag)) return null;
+      toggling.current.add(tag);
+      replace(key, shown);
+      let saved: Item[K] | null = null;
+      if (await attempt(async () => { saved = await api<Item[K]>(`/${key}/${before.id}`, 'PATCH', body); })) replace(key, saved!);
+      else replace(key, before);
+      toggling.current.delete(tag);
+      return saved as Item[K] | null;
+    };
+    const undo = (task: Task, spawnedId?: number) =>
+      attempt(async () => {
+        changes.current++;
+        // Restored before the copy is removed: if the second step fails, a spare task beats a lost repeat.
+        replace('tasks', await api<Task>(`/tasks/${task.id}`, 'PATCH', { completed: false, repeat: task.repeat }));
+        if (spawnedId) await api(`/tasks/${spawnedId}`, 'DELETE');
+        await load();
+      });
     return {
+      toggleGoal: (goal: Goal) => void tick('goals', goal, { ...goal, done: !goal.done }, { done: !goal.done }),
+      toggleTask: async (task: Task) => {
+        const completed = !task.completedAt;
+        const saved: (Task & { spawnedId?: number }) | null =
+          await tick('tasks', task, { ...task, completedAt: completed ? new Date().toISOString() : null }, { completed });
+        if (!saved || !completed) return;
+        notify(`Completed “${task.title}”`, 'info', { label: 'Undo', run: () => void undo(task, saved.spawnedId) });
+        // Finishing a repeating task adds the next one, which has to be fetched.
+        if (task.repeat) await load();
+      },
       create: <K extends Resource>(key: K, body: object) =>
         attempt(async () => {
           changes.current++;
@@ -122,7 +157,7 @@ function useData(user: User, setUser: (u: User | null) => void) {
           patch(key, (list) => list.filter((x) => x.id !== id));
         }),
     };
-  }, [attempt]);
+  }, [attempt, load, notify]);
 
   // Reminders fire while the app is open. Each one is acknowledged on the server so it fires once.
   const firing = useRef(new Set<string>());

@@ -103,13 +103,14 @@ async function completeTask(id: number, body: Body) {
   const next = await supabase.from('tasks').insert({
     title: before.title, notes: before.notes, priority: before.priority, repeat: before.repeat,
     due_at: due.toISOString(), remind_at: lead === null ? null : new Date(due.getTime() - lead).toISOString(),
-  });
+  }).select('id').single();
   if (next.error) {
     // Put the task back as it was, so the repeat is not silently lost.
     await update({ repeat: before.repeat, completed_at: before.completed_at });
     fail(next.error);
   }
-  return toTask(claimed[0]!);
+  // The new copy's id lets "Undo" take it away again.
+  return { ...toTask(claimed[0]!), spawnedId: next.data.id };
 }
 
 async function server(body: Body) {

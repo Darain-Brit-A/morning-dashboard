@@ -18,11 +18,7 @@ export function CheckButton({ done, label, onToggle }: { done: boolean; label: s
 }
 
 export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; empty: string; compact?: boolean }) {
-  const { update, remove, reload, now } = useStore();
-  async function toggle(t: Task) {
-    // Finishing a repeating task adds the next one, which has to be fetched.
-    if ((await update('tasks', t.id, { completed: !t.completedAt })) && t.repeat && !t.completedAt) await reload();
-  }
+  const { toggleTask, remove, now } = useStore();
   const [editing, setEditing] = useState<Task | null>(null);
   if (!tasks.length) return <Empty>{empty}</Empty>;
   return (
@@ -30,7 +26,7 @@ export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; emp
       <ul className="list">
         {tasks.map((t) => (
           <li key={t.id} className={`item ${t.completedAt ? 'done' : ''}`}>
-            <CheckButton done={!!t.completedAt} label={`Complete ${t.title}`} onToggle={() => void toggle(t)} />
+            <CheckButton done={!!t.completedAt} label={`Complete ${t.title}`} onToggle={() => void toggleTask(t)} />
             <div className="grow">
               <div className="item-title">{t.title}</div>
               <div className="meta">

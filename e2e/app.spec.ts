@@ -223,6 +223,39 @@ test('quick add understands dates and repeats, and overdue tasks move to today',
   expect(errors).toEqual([]);
 });
 
+test('a tick shows at once, can be undone, and is taken back if saving fails', async ({ page }) => {
+  await signIn(page);
+  const tasks = db.tables.tasks!;
+  tasks.push({
+    id: db.nextId++, user_id: db.users[0]!.id, title: 'Stretch', notes: '', priority: 'high', repeat: 'daily',
+    due_at: new Date(Date.now() + 60_000).toISOString(), remind_at: null, reminded_at: null, completed_at: null, created_at: new Date().toISOString(),
+  });
+  const copies = () => tasks.filter((t) => t.title === 'Stretch').map((t) => [t.repeat, t.completed_at === null]);
+  await page.reload();
+
+  await page.getByRole('checkbox', { name: 'Complete Stretch' }).click();
+  await expect(page.getByText('Completed “Stretch”')).toBeVisible();
+  await expect.poll(copies).toEqual([[null, false], ['daily', true]]);
+  // Undo puts the original back and removes the copy made for tomorrow.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(copies).toEqual([['daily', true]]);
+
+  // The server refuses: the tick appears straight away, then goes, with the reason.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route((url) => url.pathname === '/rest/v1/tasks', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    await held;
+    await route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"message":"Database is down"}' });
+  });
+  const stretch = page.getByRole('checkbox', { name: 'Complete Stretch' });
+  await stretch.click();
+  await expect(stretch).toBeHidden();
+  release();
+  await expect(page.getByText('Database is down')).toBeVisible();
+  await expect(stretch).toBeVisible();
+});
+
 test('every page passes an accessibility scan, light and dark', async ({ page }) => {
   test.setTimeout(90_000);
   const scan = async (where: string) => {

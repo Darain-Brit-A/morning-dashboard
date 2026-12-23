@@ -69,7 +69,7 @@ function Forecast() {
 }
 
 function Goals() {
-  const { goals, now, create, update, remove } = useStore();
+  const { goals, now, create, toggleGoal, remove } = useStore();
   const [title, setTitle] = useState('');
   const today = goals.filter((g) => g.date === dayKey(now));
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ function Goals() {
       <ul className="list">
         {today.map((g) => (
           <li key={g.id} className={`item ${g.done ? 'done' : ''}`}>
-            <CheckButton done={g.done} label={`Complete goal ${g.title}`} onToggle={() => void update('goals', g.id, { done: !g.done })} />
+            <CheckButton done={g.done} label={`Complete goal ${g.title}`} onToggle={() => toggleGoal(g)} />
             <div className="grow item-title">{g.title}</div>
             <DeleteButton label={g.title} onDelete={() => void remove('goals', g.id)} />
           </li>
