@@ -35,6 +35,10 @@ export function DeleteButton({ label, onDelete }: { label: string; onDelete: () 
   );
 }
 
+/** A date box with only some parts typed reads as empty, which would silently drop what was typed. */
+export const halfTyped = (form: HTMLFormElement) => [...form.querySelectorAll('input')].some((input) => input.validity.badInput);
+export const HALF_TYPED = 'Finish the date and time, or clear them.';
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="field">

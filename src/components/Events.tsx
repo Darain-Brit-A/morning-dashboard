@@ -4,7 +4,7 @@ import type { CalendarEvent } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { toLocalInput } from '../format.ts';
 import { useStore } from '../store.tsx';
-import { DeleteButton, Field, Modal } from './ui.tsx';
+import { DeleteButton, Field, HALF_TYPED, halfTyped, Modal } from './ui.tsx';
 
 export function EventDialog({ event, day, onClose }: { event?: CalendarEvent; day?: Date; onClose: () => void }) {
   const { attempt, refreshEvents, now } = useStore();
@@ -22,9 +22,24 @@ export function EventDialog({ event, day, onClose }: { event?: CalendarEvent; da
   const [busy, setBusy] = useState(false);
   const id = event?.id.slice(1);
 
+  // Moving the start takes the end with it, so the length stays as it was.
+  function moveStart(value: string) {
+    const shift = Date.parse(value) - Date.parse(start);
+    setStart(value);
+    if (shift && end) setEnd(toLocalInput(new Date(Date.parse(end) + shift).toISOString()));
+  }
+  function moveFirst(value: string) {
+    if (value && first && last) {
+      const length = Math.round((parseDay(last).getTime() - parseDay(first).getTime()) / 86_400_000);
+      setLast(dayKey(addDays(parseDay(value), Math.max(0, length))));
+    }
+    setFirst(value);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError('Give the event a title.');
+    if (halfTyped(e.currentTarget as HTMLFormElement)) return setError(HALF_TYPED);
     if (allDay ? !first || !last : !start || !end) return setError('Choose when it starts and ends.');
     if (allDay ? last < first : end <= start) return setError('The end must be after the start.');
     setError('');
@@ -44,12 +59,12 @@ export function EventDialog({ event, day, onClose }: { event?: CalendarEvent; da
         <label className="row"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day</label>
         {allDay ? (
           <div className="row wrap">
-            <Field label="First day"><input type="date" value={first} onChange={(e) => setFirst(e.target.value)} /></Field>
+            <Field label="First day"><input type="date" value={first} onChange={(e) => moveFirst(e.target.value)} /></Field>
             <Field label="Last day"><input type="date" value={last} onChange={(e) => setLast(e.target.value)} /></Field>
           </div>
         ) : (
           <div className="row wrap">
-            <Field label="Starts"><input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+            <Field label="Starts"><input type="datetime-local" value={start} onChange={(e) => moveStart(e.target.value)} /></Field>
             <Field label="Ends"><input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
           </div>
         )}

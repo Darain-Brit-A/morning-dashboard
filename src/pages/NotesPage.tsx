@@ -2,7 +2,7 @@ import { Pencil, Pin } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Note, NoteKind } from '../../shared/types.ts';
 import { Capture } from '../components/Capture.tsx';
-import { DeleteButton, Empty, Field, Modal, Panel, Segmented } from '../components/ui.tsx';
+import { DeleteButton, Empty, Field, HALF_TYPED, halfTyped, Modal, Panel, Segmented } from '../components/ui.tsx';
 import { fromLocalInput, toLocalInput, when } from '../format.ts';
 import { useStore } from '../store.tsx';
 
@@ -18,6 +18,7 @@ function NoteDialog({ note, onClose }: { note: Note; onClose: () => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!body.trim()) return setError('A note can’t be empty.');
+    if (halfTyped(e.currentTarget as HTMLFormElement)) return setError(HALF_TYPED);
     if (await update('notes', note.id, { body, kind, remindAt: fromLocalInput(remind) })) onClose();
   }
   return (

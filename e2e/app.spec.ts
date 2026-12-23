@@ -283,6 +283,28 @@ test('on a phone the briefing comes first and lists what is still to come', asyn
   await expect(page.locator('.day')).toContainText('Tomorrow starts with Dentist');
 });
 
+test('date forms keep an event’s length and never drop a half-typed date', async ({ page }) => {
+  await signIn(page);
+  const dialog = page.getByRole('dialog');
+  await go(page, 'Calendar');
+  await page.getByRole('button', { name: 'New event' }).click();
+  await dialog.getByLabel('Starts').fill('2031-03-10T09:00');
+  await dialog.getByLabel('Ends').fill('2031-03-10T10:30');
+  await dialog.getByLabel('Starts').fill('2031-04-02T14:00');
+  await expect(dialog.getByLabel('Ends')).toHaveValue('2031-04-02T15:30');
+  await page.keyboard.press('Escape');
+
+  await go(page, 'Tasks');
+  await page.getByRole('button', { name: 'New task' }).click();
+  await dialog.getByLabel('Title').fill('Renew the passport');
+  // Only the first part of the date is typed.
+  await dialog.getByLabel('Deadline').focus();
+  await page.keyboard.type('12');
+  await dialog.getByRole('button', { name: 'Add task' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Finish the date and time');
+  expect(db.tables.tasks!.some((t) => t.title === 'Renew the passport')).toBe(false);
+});
+
 test('every page passes an accessibility scan, light and dark', async ({ page }) => {
   test.setTimeout(90_000);
   const scan = async (where: string) => {

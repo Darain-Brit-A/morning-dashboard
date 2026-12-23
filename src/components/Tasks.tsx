@@ -4,7 +4,7 @@ import { isOverdue } from '../../shared/insights.ts';
 import type { Priority, Repeat, Task } from '../../shared/types.ts';
 import { deadline, fromLocalInput, toLocalInput, when } from '../format.ts';
 import { useStore } from '../store.tsx';
-import { DeleteButton, Empty, Field, Modal } from './ui.tsx';
+import { DeleteButton, Empty, Field, HALF_TYPED, halfTyped, Modal } from './ui.tsx';
 
 export const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' } as const;
 export const REPEAT = { daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' } as const;
@@ -63,6 +63,7 @@ export function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError('Give the task a title.');
+    if (halfTyped(e.currentTarget as HTMLFormElement)) return setError(HALF_TYPED);
     setBusy(true);
     const body = { title, notes, priority, dueAt: fromLocalInput(due), remindAt: fromLocalInput(remind), repeat: repeat || null };
     const ok = task ? await update('tasks', task.id, body) : await create('tasks', body);
