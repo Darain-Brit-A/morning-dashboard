@@ -13,7 +13,7 @@ export const db = {
 
 const now = () => new Date().toISOString();
 const defaults: Record<string, () => Row> = {
-  tasks: () => ({ notes: '', priority: 'medium', due_at: null, remind_at: null, reminded_at: null, completed_at: null, created_at: now() }),
+  tasks: () => ({ repeat: null, notes: '', priority: 'medium', due_at: null, remind_at: null, reminded_at: null, completed_at: null, created_at: now() }),
   goals: () => ({ done: false }),
   notes: () => ({ kind: 'note', pinned: false, remind_at: null, reminded_at: null, created_at: now(), updated_at: now() }),
   events: () => ({ all_day: false, location: '' }),
@@ -57,6 +57,7 @@ async function handle(route: Route) {
     const user = db.users.find((u) => u.email === body.email && u.password === body.password);
     return user ? send(route, 200, session(user)) : send(route, 400, { code: 400, msg: 'Invalid login credentials' });
   }
+  if (url.pathname === '/auth/v1/recover') return send(route, 200, {});
   if (url.pathname === '/auth/v1/logout') return send(route, 204);
   if (url.pathname === '/auth/v1/user') {
     if (!me) return send(route, 401, { msg: 'no session' });
@@ -78,7 +79,8 @@ async function handle(route: Route) {
   if (!table) return send(route, 404, { message: 'unknown' });
   const name = url.pathname.replace('/rest/v1/', '');
   const filters = [...url.searchParams].filter(([, v]) => v.startsWith('eq.'));
-  const matches = table.filter((r) => filters.every(([k, v]) => String(r[k]) === v.slice(3)));
+  const present = [...url.searchParams].filter(([, v]) => v === 'not.is.null').map(([k]) => k);
+  const matches = table.filter((r) => filters.every(([k, v]) => String(r[k]) === v.slice(3)) && present.every((k) => r[k] != null));
   const single = request.headers().accept?.includes('vnd.pgrst.object');
   const reply = (rows: Row[], status = 200) => {
     if (!single) return send(route, status, rows);

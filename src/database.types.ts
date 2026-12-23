@@ -8,7 +8,7 @@ type Table<Row, Optional extends keyof Row> = {
 
 type Task = {
   id: number; user_id: string; title: string; notes: string; priority: string; due_at: string | null;
-  remind_at: string | null; reminded_at: string | null; completed_at: string | null; created_at: string;
+  remind_at: string | null; reminded_at: string | null; completed_at: string | null; created_at: string; repeat: string | null;
 };
 type Goal = { id: number; user_id: string; date: string; title: string; done: boolean };
 type Note = {
@@ -28,7 +28,7 @@ type Profile = {
 export type Database = {
   public: {
     Tables: {
-      tasks: Table<Task, 'id' | 'user_id' | 'notes' | 'priority' | 'due_at' | 'remind_at' | 'reminded_at' | 'completed_at' | 'created_at'>;
+      tasks: Table<Task, 'id' | 'user_id' | 'notes' | 'priority' | 'due_at' | 'remind_at' | 'reminded_at' | 'completed_at' | 'created_at' | 'repeat'>;
       goals: Table<Goal, 'id' | 'user_id' | 'done'>;
       notes: Table<Note, 'id' | 'user_id' | 'kind' | 'pinned' | 'remind_at' | 'reminded_at' | 'created_at' | 'updated_at'>;
       events: Table<Event, 'id' | 'user_id' | 'all_day' | 'location'>;

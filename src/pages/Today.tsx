@@ -1,6 +1,6 @@
 import { AlertTriangle, Bell, CalendarClock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { buildBriefing, dayKey, dayStats, goalsToCarryOver, greeting, parseDay, rankTasks } from '../../shared/insights.ts';
+import { buildBriefing, dayKey, dayStats, goalsToCarryOver, greeting, parseDay, rankTasks, streak } from '../../shared/insights.ts';
 import type { CalendarEvent, Weather } from '../../shared/types.ts';
 import { ScoreRing } from '../components/Charts.tsx';
 import { Capture } from '../components/Capture.tsx';
@@ -31,6 +31,7 @@ function WeatherSummary() {
   }
   const w = weather.data;
   const { text, Icon } = describe(w);
+  const rain = w.rainAt && `Rain likely from ${time(w.rainAt)}`;
   const unit = w.units === 'celsius' ? 'C' : 'F';
   return (
     <div className="weather">
@@ -38,12 +39,32 @@ function WeatherSummary() {
       <div>
         <div className="temp">{Math.round(w.temperature)}°{unit}</div>
         <div className="muted">{text}, feels {Math.round(w.feelsLike)}°</div>
+        {rain && <div className="rain">{rain}</div>}
       </div>
       <div className="muted weather-more">
         <div>{w.location.split(',')[0]}</div>
         <div>{Math.round(w.high)}° / {Math.round(w.low)}°, rain {w.rainChance}%</div>
       </div>
     </div>
+  );
+}
+
+function Forecast() {
+  const { weather } = useStore();
+  if (!weather.data?.days.length) return null;
+  return (
+    <ul className="forecast" aria-label="Next days">
+      {weather.data.days.map((d) => {
+        const { text, Icon } = describe({ ...weather.data!, code: d.code, isDay: true });
+        return (
+          <li key={d.date} title={`${text}, rain ${d.rainChance}%`}>
+            <span className="muted">{parseDay(d.date).toLocaleDateString([], { weekday: 'short' })}</span>
+            <Icon size={18} strokeWidth={1.6} aria-label={text} />
+            <span><strong>{Math.round(d.high)}°</strong> <span className="muted">{Math.round(d.low)}°</span></span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -91,11 +112,21 @@ function Goals() {
 }
 
 export function TodayPage() {
-  const { user, now, tasks, goals, notes, events, eventsError, weather } = useStore();
+  const { user, now, tasks, goals, notes, events, eventsError, weather, update } = useStore();
+  const [moving, setMoving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const brief = buildBriefing(now, tasks, events, notes);
   const stats = dayStats(now, tasks, goals);
+  const run = streak(now, tasks, goals);
+  // Repeating tasks stay put: moving one would change the time of all its later occurrences.
+  const movable = brief.overdue.filter((t) => !t.repeat);
+  async function moveOverdue() {
+    setMoving(true);
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59).toISOString();
+    for (const t of movable) if (!(await update('tasks', t.id, { dueAt: endOfDay }))) break;
+    setMoving(false);
+  }
   const priorities = rankTasks(tasks, now).slice(0, 5);
   const listed = new Set(brief.reminders.map((r) => r.key));
   const pinned = notes.filter((n) => (n.pinned || n.kind === 'info') && !listed.has(`n${n.id}`)).slice(0, 3);
@@ -112,6 +143,8 @@ export function TodayPage() {
         </div>
         <WeatherSummary />
       </header>
+
+      <Forecast />
 
       <section className="day" aria-label="Today’s schedule">
         <div className="row between wrap">
@@ -141,6 +174,7 @@ export function TodayPage() {
               <ScoreRing score={stats.score} />
               <p className="muted">
                 {stats.planned ? <><strong>{stats.completed} of {stats.planned}</strong> planned items done. High priority counts for more.</> : 'Add a goal or a task with a deadline to get a score.'}
+                {run > 1 && <><br /><strong>{run} days</strong> in a row with something done.</>}
               </p>
             </div>
           </Panel>
@@ -159,6 +193,7 @@ export function TodayPage() {
               <div className="brief alert">
                 <h3><AlertTriangle size={15} /> Overdue</h3>
                 <ul>{brief.overdue.map((t) => <li key={t.id}>{t.title} <span className="muted">was due {when(t.dueAt!, now)}</span></li>)}</ul>
+                {movable.length > 0 && <button type="button" className="btn small" disabled={moving} onClick={() => void moveOverdue()}>Move to today</button>}
               </div>
             )}
             {brief.reminders.length > 0 && (

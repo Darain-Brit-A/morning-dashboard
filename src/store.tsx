@@ -57,6 +57,12 @@ function useData(user: User, setUser: (u: User | null) => void) {
   }, [load]);
 
   useEffect(() => {
+    const updated = () => setEventsVersion((v) => v + 1);
+    window.addEventListener('calendars-updated', updated);
+    return () => window.removeEventListener('calendars-updated', updated);
+  }, []);
+
+  useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(timer);
   }, []);

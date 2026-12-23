@@ -12,6 +12,9 @@ A personal command center for your day: priorities, goals, calendar, briefing, n
 - **Briefing**: overdue tasks, upcoming deadlines, conflicts, due reminders and pinned information.
 - **Notes**: notes, ideas, reminders and reference info. Press `C` anywhere to capture.
 - **Analytics**: daily productivity score, completed against planned, 7 and 30 day trends.
+- Type a task the way you say it: `Call mom tomorrow 5pm !high`, `Standup 9:15am every weekday`.
+- Repeating tasks, a four-day forecast with a rain warning, a streak counter and one-click rescheduling of overdue tasks.
+- Password reset by email, and the app still opens without a connection (data needs one).
 - Light, dark and system themes, desktop and mobile layouts, data export and account deletion.
 
 ## How it is hosted
@@ -44,12 +47,14 @@ This builds the app and replaces the `gh-pages` branch, which GitHub Pages serve
 
 ## Using your own Supabase project
 
-1. Create a project and run `supabase/migrations/0001_init.sql` in its SQL editor.
+1. Create a project and run the files in `supabase/migrations/` in order in its SQL editor.
 2. Deploy `supabase/functions/app` with JWT verification off (the function checks the sign-in itself), and change the `ORIGINS` list in it to your site.
 3. Copy `.env.example` to `.env.local` and fill in your project URL and publishable key.
 4. Under **Authentication → URL Configuration**, set the Site URL to your site's address.
 
 ## Accounts
+
+Supabase's built-in email service only delivers to members of your Supabase organization, and only a few messages an hour. Register with such an address, or set up your own SMTP server under **Authentication → Emails**.
 
 Sign-up is closed by a database trigger: only the first account can register. To let someone else in, add their address (lower case) to the `allowed_emails` table in the Supabase dashboard.
 
@@ -88,5 +93,6 @@ The priority-weighted share of a day's plan that got done (High 3, Medium 2, Low
 ## Limitations
 
 - Reminders appear only while the dashboard is open in a browser tab.
-- There is no "forgot password" screen. You can change your password under **Settings** while signed in.
+- A password reset link must be opened in the same browser that asked for it.
+- A repeating task creates its next occurrence when you complete the current one. A monthly task on the 29th to 31st moves earlier after a shorter month.
 - Supabase pauses free projects after a period without use; restore it from the Supabase dashboard.

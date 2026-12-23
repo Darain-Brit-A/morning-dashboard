@@ -1,6 +1,7 @@
 // The screens talk in small REST-style calls; this file answers them with Supabase and Open-Meteo.
 import { eventRange } from '../shared/insights.ts';
-import type { CalendarEvent, Feed, Goal, Location, Note, Task, User, Weather } from '../shared/types.ts';
+import { nextDue } from '../shared/quickadd.ts';
+import type { CalendarEvent, Feed, Goal, Location, Note, Repeat, Task, User, Weather } from '../shared/types.ts';
 import type { Database } from './database.types.ts';
 import { supabase } from './supabase.ts';
 
@@ -49,7 +50,7 @@ async function userId() {
 
 const toTask = (r: Tables['tasks']['Row']): Task => ({
   id: r.id, title: r.title, notes: r.notes, priority: r.priority as Task['priority'], dueAt: r.due_at,
-  remindAt: r.remind_at, remindedAt: r.reminded_at, completedAt: r.completed_at, createdAt: r.created_at,
+  remindAt: r.remind_at, remindedAt: r.reminded_at, completedAt: r.completed_at, createdAt: r.created_at, repeat: r.repeat as Task['repeat'],
 });
 const toGoal = (r: Tables['goals']['Row']): Goal => ({ id: r.id, date: r.date, title: r.title, done: r.done });
 const toNote = (r: Tables['notes']['Row']): Note => ({
@@ -82,8 +83,33 @@ async function items(table: 'tasks' | 'goals' | 'notes', method: string, id: num
     return rows.map((r) => map(r as never));
   }
   if (method === 'POST') return map(unwrap(await from().insert(columns(body)).select().single()) as never);
+  if (method === 'PATCH' && table === 'tasks' && body.completed) return completeTask(id!, body);
   if (method === 'PATCH') return map(unwrap(await from().update(columns(body)).eq('id', id!).select().single()) as never);
   unwrap(await from().delete().eq('id', id!));
+}
+
+/** Finishing a repeating task creates its next occurrence, computed in the browser's time zone. */
+async function completeTask(id: number, body: Body) {
+  const update = (row: Tables['tasks']['Update']) => supabase.from('tasks').update(row).eq('id', id);
+  const before = unwrap(await supabase.from('tasks').select('*').eq('id', id).single());
+  // Whoever clears `repeat` owns the next occurrence, so completing twice cannot create two.
+  const claimed = before.repeat
+    ? unwrap(await update({ ...(columns(body) as Tables['tasks']['Update']), repeat: null }).not('repeat', 'is', null).select())
+    : [];
+  if (!claimed.length) return toTask(unwrap(await update(columns(body)).select().single()));
+
+  const due = nextDue(before.due_at, before.repeat as Repeat, new Date());
+  const lead = before.remind_at && before.due_at ? Date.parse(before.due_at) - Date.parse(before.remind_at) : null;
+  const next = await supabase.from('tasks').insert({
+    title: before.title, notes: before.notes, priority: before.priority, repeat: before.repeat,
+    due_at: due.toISOString(), remind_at: lead === null ? null : new Date(due.getTime() - lead).toISOString(),
+  });
+  if (next.error) {
+    // Put the task back as it was, so the repeat is not silently lost.
+    await update({ repeat: before.repeat, completed_at: before.completed_at });
+    fail(next.error);
+  }
+  return toTask(claimed[0]!);
 }
 
 async function server(body: Body) {
@@ -104,14 +130,23 @@ async function readFeeds() {
 // The calendar parser is large, so it is only fetched once a calendar is actually connected.
 const calendars = () => import('../shared/ics.ts');
 
+// Remembered so that a refresh which keeps failing is not retried on every read.
+const attempted = new Map<number, number>();
+
+function refreshStale(feeds: { id: number; host: string | null; last_synced_at: string | null }[]) {
+  const old = (at: number) => Date.now() - at > STALE_MS;
+  const stale = feeds.filter((f) =>
+    f.host && (!f.last_synced_at || old(Date.parse(f.last_synced_at))) && old(attempted.get(f.id) ?? 0));
+  if (!stale.length) return;
+  for (const f of stale) attempted.set(f.id, Date.now());
+  void Promise.allSettled(stale.map((f) => server({ action: 'syncFeed', id: f.id })))
+    .then(() => window.dispatchEvent(new Event('calendars-updated')));
+}
+
 async function listEvents(from: Date, to: Date): Promise<CalendarEvent[]> {
-  let feeds = await readFeeds();
-  const stale = feeds.filter((f) => f.host && (!f.last_synced_at || Date.now() - Date.parse(f.last_synced_at) > STALE_MS));
-  if (stale.length) {
-    // A failed refresh keeps the last good copy, so it must not hide the calendar.
-    await Promise.allSettled(stale.map((f) => server({ action: 'syncFeed', id: f.id })));
-    feeds = await readFeeds();
-  }
+  const feeds = await readFeeds();
+  // The saved copy is shown at once; a newer one arrives a moment later.
+  refreshStale(feeds);
   const local = await every((a, b) => supabase.from('events').select('*').order('id').range(a, b));
   const events = local.map(toEvent).filter((e) => {
     const [s, f] = eventRange(e);
@@ -156,16 +191,25 @@ async function weather(): Promise<Weather | null> {
     latitude: user.location.latitude.toFixed(2),
     longitude: user.location.longitude.toFixed(2),
     current: 'temperature_2m,apparent_temperature,weather_code,is_day',
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+    hourly: 'precipitation_probability',
     temperature_unit: user.units,
     timezone: 'auto',
-    forecast_days: '1',
+    forecast_days: '5',
   }).toString();
-  const { current: c, daily: d } = await getJson(url);
+  const { current: c, daily: d, hourly: h } = await getJson(url);
+  // Times are local to the place and sort as text: find the first wet hour left today.
+  const wet = (h.time as string[]).findIndex((t, i) =>
+    t > c.time && t.slice(0, 10) === c.time.slice(0, 10) && h.precipitation_probability[i] >= 50);
   return {
     location: user.location.name, units: user.units, temperature: c.temperature_2m, feelsLike: c.apparent_temperature,
     code: c.weather_code, isDay: c.is_day === 1, high: d.temperature_2m_max[0], low: d.temperature_2m_min[0],
     rainChance: d.precipitation_probability_max[0] ?? 0, sunrise: d.sunrise[0], sunset: d.sunset[0],
+    rainAt: wet < 0 ? null : h.time[wet],
+    days: (d.sunrise as string[]).slice(1).map((sunrise, i) => ({
+      date: sunrise.slice(0, 10), code: d.weather_code[i + 1], high: d.temperature_2m_max[i + 1],
+      low: d.temperature_2m_min[i + 1], rainChance: d.precipitation_probability_max[i + 1] ?? 0,
+    })),
   };
 }
 
@@ -183,6 +227,8 @@ async function places(query: string): Promise<Location[]> {
 function authFail(error: { message: string; status?: number }): never {
   const message = error.message;
   if (/invalid login/i.test(message)) throw new ApiError(401, 'Email or password is incorrect');
+  if (/not authorized/i.test(message)) throw new ApiError(403, 'This server cannot send email to that address');
+  if (/rate limit/i.test(message)) throw new ApiError(429, 'Too many emails were sent. Try again in an hour.');
   if (/not confirmed/i.test(message)) throw new ApiError(401, 'Confirm your email first: open the link we sent you');
   // The database trigger that closes sign-up surfaces as this generic message.
   if (/database error|sign-up is closed|signups not allowed/i.test(message)) throw new ApiError(403, 'Sign-up is closed on this dashboard');
@@ -206,6 +252,17 @@ async function auth(action: string, body: Body) {
     if (error) authFail(error);
     // No session means the address has to be confirmed by email first.
     return data.session ? profile() : null;
+  }
+  if (action === 'reset') {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) authFail(error);
+    return;
+  }
+  if (action === 'recover') {
+    const { error } = await supabase.auth.updateUser({ password: String(body.password) });
+    if (error) authFail(error);
+    await supabase.auth.signOut({ scope: 'others' });
+    return profile();
   }
   if (action === 'password') {
     const user = await userId();

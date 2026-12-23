@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { db, mockSupabase } from './supabase.mock.ts';
 
@@ -184,7 +185,7 @@ test('mobile layout has no horizontal scroll and keeps navigation usable', async
     expect(overflow, `${label} overflows`).toBeLessThanOrEqual(0);
     await shot(page, `09-mobile-${label.toLowerCase()}`);
   }
-  await page.getByRole('button', { name: 'Quick capture' }).click();
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -195,6 +196,72 @@ test('a narrow ribbon starts near the current time', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page);
   await expect(page.locator('.sun')).toBeInViewport();
+});
+
+test('quick add understands dates and repeats, and overdue tasks move to today', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page);
+  await page.keyboard.press('c');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Task' }).click();
+  await dialog.getByLabel('Capture text').fill('Stand-up notes tomorrow 9:15am every day !low');
+  await expect(dialog.getByRole('status')).toContainText('Stand-up notes · Low priority');
+  await expect(dialog.getByRole('status')).toContainText('every day');
+  await dialog.getByRole('button', { name: 'Save task' }).click();
+
+  await go(page, 'Tasks');
+  await page.getByRole('checkbox', { name: 'Complete Stand-up notes' }).click();
+  // Finishing it leaves a fresh copy for the next day.
+  const copies = db.tables.tasks!;
+  const repeats = () => copies.filter((t) => t.title === 'Stand-up notes').map((t) => t.repeat);
+  await expect.poll(repeats).toEqual([null, 'daily']);
+  expect(Date.parse(copies.at(-1)!.due_at as string) - Date.parse(copies.at(-2)!.due_at as string)).toBeGreaterThan(20 * 3_600_000);
+
+  await go(page, 'Today');
+  await page.getByRole('button', { name: 'Move to today' }).click();
+  await expect(page.getByRole('button', { name: 'Move to today' })).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('every page passes an accessibility scan, light and dark', async ({ page }) => {
+  test.setTimeout(90_000);
+  const scan = async (where: string) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(', ')}`)).toEqual([]);
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await scan('sign in');
+  await signIn(page);
+  for (const theme of ['Light', 'Dark']) {
+    await go(page, 'Settings');
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: theme }).click();
+    for (const label of ['Today', 'Tasks', 'Calendar', 'Notes', 'Analytics', 'Settings']) {
+      await go(page, label);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await scan(`${theme} ${label}`);
+    }
+  }
+});
+
+test('a forgotten password can be asked for', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Forgot your password?' }).click();
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  await expect(page.getByRole('status')).toContainText('reset link is on its way');
+});
+
+test.describe('offline', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('the app still opens without a connection', async ({ page, context }) => {
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await context.setOffline(false);
+  });
 });
 
 test('closed sign-up, export, password change and account deletion', async ({ page }) => {
@@ -243,5 +310,7 @@ test('live weather', async ({ page }) => {
   await page.getByRole('button', { name: /London.*United Kingdom/ }).first().click();
   await go(page, 'Today');
   await expect(page.locator('.temp')).toContainText('°C', { timeout: 20_000 });
+  await expect(page.getByRole('list', { name: 'Next days' }).getByRole('listitem')).toHaveCount(4);
+  await shot(page, '10-today-weather');
   expect(errors).toEqual([]);
 });

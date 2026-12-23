@@ -93,6 +93,10 @@ nav a[aria-current='page'] { color: var(--accent); background: var(--accent-soft
 .temp { font: 650 1.7rem/1.1 var(--display); }
 .weather-more { border-left: 1px solid var(--line); padding-left: 14px; }
 
+.forecast { display: flex; gap: 6px 26px; flex-wrap: wrap; font-size: 0.85rem; }
+.forecast li { display: flex; align-items: center; gap: 8px; }
+.rain { font-weight: 700; font-size: 0.85rem; color: var(--accent); }
+.brief.alert .btn { margin-top: 6px; }
 .day { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px 12px; }
 .ribbon-scroll { overflow-x: auto; padding-top: 26px; }
 .ribbon { min-width: 640px; padding: 0 4px; }
@@ -229,7 +233,8 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
   nav { flex-direction: row; }
   nav a { flex: 1; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 0.68rem; min-width: 0; }
   .capture-btn { position: fixed; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; box-shadow: 0 6px 18px rgb(20 30 70 / 0.35); }
-  .capture-btn span, .capture-btn kbd { display: none; }
+  .capture-btn kbd { display: none; }
+  .capture-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .shell > main { padding: 20px 14px 150px; }
   .toasts { bottom: 136px; }
   input:not([type='checkbox']), textarea, select { font-size: 16px; }

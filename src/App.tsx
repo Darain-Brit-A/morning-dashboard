@@ -53,8 +53,8 @@ function Shell() {
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')!.focus(); }}>Skip to content</a>
       <aside className="sidebar">
         <div className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} /> <span>Morning</span></div>
-        <button type="button" className="btn primary capture-btn" onClick={() => setCapturing(true)} aria-label="Quick capture">
-          <Plus size={18} /> <span>Capture</span> <kbd>C</kbd>
+        <button type="button" className="btn primary capture-btn" onClick={() => setCapturing(true)} aria-keyshortcuts="c">
+          <Plus size={18} /> <span>Capture</span> <kbd aria-hidden="true">C</kbd>
         </button>
         <nav aria-label="Main">
           {ROUTES.map(({ path: p, label, Icon }) => (
@@ -104,6 +104,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export function App() {
   const [user, setUserState] = useState<User | null | undefined>(undefined);
   const [error, setError] = useState('');
+  // Set when the page was opened from a password reset email.
+  const [recovering, setRecovering] = useState(false);
   const setUser = useCallback((u: User | null) => {
     if (u) applyTheme(u.theme);
     setUserState(u);
@@ -112,6 +114,7 @@ export function App() {
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') setUser(null);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
     });
     api<User>('/account').then(setUser).catch((err: ApiError) => {
       if (err.status === 401) setUser(null);
@@ -129,6 +132,7 @@ export function App() {
 
   if (error) return <p className="empty" role="alert">{error}</p>;
   if (user === undefined) return <p className="empty" role="status">Loading…</p>;
+  if (recovering) return <AuthPage recovering onSignedIn={(u) => { setRecovering(false); setUser(u); }} />;
   if (!user) return <AuthPage onSignedIn={setUser} />;
   return (
     <ErrorBoundary>

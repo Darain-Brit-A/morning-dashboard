@@ -72,6 +72,19 @@ export function goalsToCarryOver(goals: Goal[], today: string): Goal[] {
   return goals.filter((g) => g.date === previous && !g.done && !have.has(g.title));
 }
 
+/** Days in a row, up to today, with at least one task or goal finished. An unfinished today does not break it. */
+export function streak(today: Date, tasks: Task[], goals: Goal[]): number {
+  const active = new Set([
+    ...tasks.filter((t) => t.completedAt).map((t) => dayKey(new Date(t.completedAt!))),
+    ...goals.filter((g) => g.done).map((g) => g.date),
+  ]);
+  let day = startOfDay(today);
+  if (!active.has(dayKey(day))) day = addDays(day, -1);
+  let count = 0;
+  for (; active.has(dayKey(day)); day = addDays(day, -1)) count++;
+  return count;
+}
+
 export function weekStats(today: Date, tasks: Task[], goals: Goal[], days = 7): DayStats[] {
   return Array.from({ length: days }, (_, i) => dayStats(addDays(today, i - days + 1), tasks, goals));
 }

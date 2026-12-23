@@ -1,5 +1,6 @@
 export type Priority = 'high' | 'medium' | 'low';
 export type NoteKind = 'note' | 'idea' | 'reminder' | 'info';
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export type Theme = 'system' | 'light' | 'dark';
 
 export interface Location { name: string; latitude: number; longitude: number }
@@ -21,6 +22,7 @@ export interface Task {
   remindedAt: string | null;
   completedAt: string | null;
   createdAt: string;
+  repeat: Repeat | null;
 }
 export interface Goal { id: number; date: string; title: string; done: boolean }
 export interface Note {
@@ -63,4 +65,7 @@ export interface Weather {
   rainChance: number;
   sunrise: string;
   sunset: string;
+  /** Local time (at the chosen place) from which rain is likely later today. */
+  rainAt: string | null;
+  days: { date: string; code: number; high: number; low: number; rainChance: number }[];
 }

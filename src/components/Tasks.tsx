@@ -1,12 +1,13 @@
-import { Bell, Check, Pencil } from 'lucide-react';
+import { Bell, Check, Pencil, Repeat as RepeatIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { isOverdue } from '../../shared/insights.ts';
-import type { Priority, Task } from '../../shared/types.ts';
+import type { Priority, Repeat, Task } from '../../shared/types.ts';
 import { fromLocalInput, toLocalInput, when } from '../format.ts';
 import { useStore } from '../store.tsx';
 import { DeleteButton, Empty, Field, Modal } from './ui.tsx';
 
-const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' } as const;
+export const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' } as const;
+export const REPEAT = { daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' } as const;
 
 export function CheckButton({ done, label, onToggle }: { done: boolean; label: string; onToggle: () => void }) {
   return (
@@ -17,7 +18,11 @@ export function CheckButton({ done, label, onToggle }: { done: boolean; label: s
 }
 
 export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; empty: string; compact?: boolean }) {
-  const { update, remove, now } = useStore();
+  const { update, remove, reload, now } = useStore();
+  async function toggle(t: Task) {
+    // Finishing a repeating task adds the next one, which has to be fetched.
+    if ((await update('tasks', t.id, { completed: !t.completedAt })) && t.repeat && !t.completedAt) await reload();
+  }
   const [editing, setEditing] = useState<Task | null>(null);
   if (!tasks.length) return <Empty>{empty}</Empty>;
   return (
@@ -25,7 +30,7 @@ export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; emp
       <ul className="list">
         {tasks.map((t) => (
           <li key={t.id} className={`item ${t.completedAt ? 'done' : ''}`}>
-            <CheckButton done={!!t.completedAt} label={`Complete ${t.title}`} onToggle={() => void update('tasks', t.id, { completed: !t.completedAt })} />
+            <CheckButton done={!!t.completedAt} label={`Complete ${t.title}`} onToggle={() => void toggle(t)} />
             <div className="grow">
               <div className="item-title">{t.title}</div>
               <div className="meta">
@@ -33,6 +38,7 @@ export function TaskList({ tasks, empty, compact = false }: { tasks: Task[]; emp
                 {t.dueAt && (
                   <span className={isOverdue(t, now) ? 'late' : ''}>{isOverdue(t, now) ? 'Overdue: ' : 'Due '}{when(t.dueAt, now)}</span>
                 )}
+                {t.repeat && <span><RepeatIcon size={12} /> {REPEAT[t.repeat]}</span>}
                 {t.remindAt && !t.remindedAt && !t.completedAt && <span><Bell size={12} /> {when(t.remindAt, now)}</span>}
               </div>
               {!compact && t.notes && <p className="item-notes">{t.notes}</p>}
@@ -54,6 +60,7 @@ export function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void
   const [priority, setPriority] = useState<Priority>(task?.priority ?? 'medium');
   const [due, setDue] = useState(toLocalInput(task?.dueAt ?? null));
   const [remind, setRemind] = useState(toLocalInput(task?.remindAt ?? null));
+  const [repeat, setRepeat] = useState<Repeat | ''>(task?.repeat ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -61,7 +68,7 @@ export function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void
     e.preventDefault();
     if (!title.trim()) return setError('Give the task a title.');
     setBusy(true);
-    const body = { title, notes, priority, dueAt: fromLocalInput(due), remindAt: fromLocalInput(remind) };
+    const body = { title, notes, priority, dueAt: fromLocalInput(due), remindAt: fromLocalInput(remind), repeat: repeat || null };
     const ok = task ? await update('tasks', task.id, body) : await create('tasks', body);
     setBusy(false);
     if (ok) onClose();
@@ -84,6 +91,12 @@ export function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void
           <Field label="Deadline"><input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
           <Field label="Remind me"><input type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} /></Field>
         </div>
+        <Field label="Repeat">
+          <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat | '')}>
+            <option value="">Does not repeat</option>
+            {Object.entries(REPEAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </Field>
         <button className="btn primary" disabled={busy}>{task ? 'Save changes' : 'Add task'}</button>
       </form>
     </Modal>

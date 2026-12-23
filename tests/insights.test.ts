@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  assignLanes, buildBriefing, completionRate, dayKey, dayStats, dueReminders, eventsOn, findConflicts, goalsToCarryOver, greeting, rankTasks, weekStats,
+  assignLanes, buildBriefing, completionRate, dayKey, dayStats, dueReminders, eventsOn, findConflicts, goalsToCarryOver, greeting, rankTasks, streak, weekStats,
 } from '../shared/insights.ts';
 import type { CalendarEvent, Task } from '../shared/types.ts';
 
 const at = (day: number, hour = 9, minute = 0) => new Date(2030, 0, day, hour, minute);
 const iso = (day: number, hour = 9, minute = 0) => at(day, hour, minute).toISOString();
 const task = (over: Partial<Task>): Task => ({
-  id: 1, title: 't', notes: '', priority: 'medium', dueAt: null, remindAt: null, remindedAt: null, completedAt: null, createdAt: iso(1), ...over,
+  id: 1, title: 't', notes: '', priority: 'medium', dueAt: null, remindAt: null, remindedAt: null, completedAt: null, createdAt: iso(1), repeat: null, ...over,
 });
 const event = (id: string, start: string, end: string, allDay = false): CalendarEvent => ({
   id, title: id, start, end, allDay, location: '', feedId: null, calendar: 'x',
@@ -47,6 +47,16 @@ describe('dayStats', () => {
   it('returns a week oldest first', () => {
     const week = weekStats(at(10), [], []);
     assert.deepEqual([week.length, week[0]!.date, week[6]!.date], [7, '2030-01-04', '2030-01-10']);
+  });
+});
+
+describe('streak', () => {
+  const done = (day: number) => task({ completedAt: iso(day) });
+  it('counts days in a row with something finished, not breaking before today is over', () => {
+    assert.equal(streak(at(10), [done(8), done(9), done(10)], []), 3);
+    assert.equal(streak(at(10), [done(8), done(9)], []), 2);
+    assert.equal(streak(at(10), [done(7)], []), 0);
+    assert.equal(streak(at(10), [], [{ id: 1, date: dayKey(at(10)), title: 'g', done: true }]), 1);
   });
 });
 
