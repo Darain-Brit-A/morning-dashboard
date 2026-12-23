@@ -1,0 +1,206 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const account = { name: 'Sam Rivera', email: 'sam@example.test', password: 'a-long-test-password' };
+const SHOTS = process.env.SHOTS_DIR;
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    // The signed-out check of /api/account is an expected 401.
+    if (m.type() === 'error' && !m.text().includes('401')) errors.push(m.text());
+  });
+  return errors;
+}
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, animations: 'disabled' });
+};
+const go = (page: Page, label: string) => page.getByRole('navigation').getByRole('link', { name: label }).click();
+const local = (offsetHours: number) => {
+  const d = new Date(Date.now() + offsetHours * 3_600_000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+const todayAt = (hhmm: string) => `${local(0).slice(0, 10)}T${hhmm}`;
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('sign-up validates and creates an account', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await shot(page, '00-auth');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter your name.');
+  await page.getByLabel('Name').fill(account.name);
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill('short');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('at least 10');
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening), Sam|Still up, Sam/);
+  await shot(page, '01-today-empty');
+  expect(errors).toEqual([]);
+});
+
+test('tasks, goals, capture and reminders work and persist', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page);
+
+  await page.getByRole('button', { name: 'Add task' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Add task' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Give the task a title.');
+  await dialog.getByLabel('Title').fill('Send the quarterly report');
+  await dialog.getByLabel('Priority').selectOption('high');
+  await dialog.getByLabel('Deadline').fill(local(-2));
+  await dialog.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByTestId('summary')).toContainText('1 task overdue');
+
+  await page.getByLabel('New goal').fill('Finish the launch plan');
+  await page.getByRole('button', { name: 'Add goal' }).click();
+  await page.getByRole('checkbox', { name: 'Complete goal Finish the launch plan' }).click();
+
+  await page.getByLabel('Capture text').fill('Idea: walking meetings on Fridays');
+  await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Idea' }).click();
+  await page.getByRole('button', { name: 'Save idea' }).click();
+  await expect(page.getByText('Idea saved')).toBeVisible();
+
+  // The keyboard shortcut opens capture; a reminder that is already due fires at once.
+  await page.locator('h1').click();
+  await page.keyboard.press('c');
+  await dialog.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Reminder' }).click();
+  await dialog.getByLabel('Capture text').fill('Call the dentist');
+  await dialog.getByLabel('Remind me').fill(local(-1));
+  await dialog.getByRole('button', { name: 'Save reminder' }).click();
+  await expect(page.getByText('Reminder: Call the dentist')).toBeVisible();
+
+  await go(page, 'Tasks');
+  await page.getByRole('button', { name: 'New task' }).click();
+  await dialog.getByLabel('Title').fill('Water the plants');
+  await dialog.getByLabel('Priority').selectOption('low');
+  await dialog.getByRole('button', { name: 'Add task' }).click();
+  await page.getByRole('button', { name: 'Edit Water the plants' }).click();
+  await dialog.getByLabel('Title').fill('Water the office plants');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('checkbox', { name: 'Complete Water the office plants' }).click();
+  await expect(page.getByText('50% complete')).toBeVisible();
+  await shot(page, '02-tasks');
+
+  await page.reload();
+  await expect(page.getByText('50% complete')).toBeVisible();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Completed' }).click();
+  await page.getByRole('button', { name: 'Delete Water the office plants' }).click();
+  await page.getByRole('button', { name: 'Confirm delete Water the office plants' }).click();
+  await expect(page.getByText('No tasks match this view.')).toBeVisible();
+
+  await go(page, 'Notes');
+  await expect(page.getByText('Idea: walking meetings on Fridays')).toBeVisible();
+  await page.getByRole('button', { name: 'Pin note' }).first().click();
+  await expect(page.getByRole('button', { name: 'Unpin note' })).toBeVisible();
+  await shot(page, '03-notes');
+  expect(errors).toEqual([]);
+});
+
+test('calendar shows events, conflicts and imported files', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page);
+  await go(page, 'Calendar');
+  const dialog = page.getByRole('dialog');
+
+  for (const [title, start, end] of [['Team standup', '10:00', '11:00'], ['Design review', '10:30', '12:00'], ['Lunch with Ana', '13:00', '14:00']] as const) {
+    await page.getByRole('button', { name: 'New event' }).click();
+    await dialog.getByLabel('Title').fill(title);
+    await dialog.getByLabel('Starts').fill(todayAt(start));
+    await dialog.getByLabel('Ends').fill(todayAt(end));
+    await dialog.getByRole('button', { name: 'Add event' }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await expect(page.getByRole('status').filter({ hasText: '1 time conflict' })).toBeVisible();
+
+  const stamp = local(0).slice(0, 10).replaceAll('-', '');
+  const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Imported focus block\r\nDTSTART:${stamp}T160000\r\nDTEND:${stamp}T170000\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  await page.getByLabel('Calendar name').fill('Imported');
+  await page.getByLabel('Or an .ics file').setInputFiles({ name: 'a.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
+  await page.getByRole('button', { name: 'Connect calendar' }).click();
+  await expect(page.getByRole('button', { name: /Imported focus block/ })).toBeVisible();
+  await shot(page, '04-calendar');
+
+  await go(page, 'Today');
+  await expect(page.getByRole('list', { name: 'Today’s timeline' }).getByRole('button')).toHaveCount(4);
+  await expect(page.getByText('Team standup overlaps Design review')).toBeVisible();
+  await shot(page, '05-today');
+  expect(errors).toEqual([]);
+});
+
+test('analytics and settings, with a dark theme that survives reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page);
+  await go(page, 'Analytics');
+  await expect(page.getByRole('img', { name: /Productivity score \d+/ })).toBeVisible();
+  await page.getByRole('list', { name: 'Productivity score by day' }).getByRole('listitem').last().hover();
+  await expect(page.locator('.tooltip')).toContainText('Score');
+  await shot(page, '06-analytics');
+
+  await go(page, 'Settings');
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await shot(page, '07-settings-dark');
+  await go(page, 'Today');
+  await shot(page, '08-today-dark');
+  expect(errors).toEqual([]);
+});
+
+test('mobile layout has no horizontal scroll and keeps navigation usable', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page);
+  for (const label of ['Today', 'Tasks', 'Calendar', 'Notes', 'Analytics', 'Settings']) {
+    await go(page, label);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${label} overflows`).toBeLessThanOrEqual(0);
+    await shot(page, `09-mobile-${label.toLowerCase()}`);
+  }
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a narrow ribbon starts near the current time', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page);
+  await expect(page.locator('.sun')).toBeInViewport();
+});
+
+// Talks to real services (Open-Meteo and a public Google calendar). Run with LIVE=1.
+test('live weather and calendar subscription', async ({ page }) => {
+  test.skip(!process.env.LIVE, 'needs internet access');
+  const errors = watchErrors(page);
+  await signIn(page);
+  await go(page, 'Settings');
+  await page.getByLabel('City').fill('London');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: /London.*United Kingdom/ }).first().click();
+  await go(page, 'Calendar');
+  await page.getByLabel('Calendar name').fill('Holidays');
+  await page.getByLabel('Calendar address').fill('https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics');
+  await page.getByRole('button', { name: 'Connect calendar' }).click();
+  await expect(page.getByText('calendar.google.com')).toBeVisible({ timeout: 20_000 });
+  await go(page, 'Today');
+  await expect(page.locator('.temp')).toContainText('°C', { timeout: 20_000 });
+  await shot(page, '10-live');
+  expect(errors).toEqual([]);
+});

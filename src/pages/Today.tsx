@@ -1,0 +1,177 @@
+import { AlertTriangle, Bell, CalendarClock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, Plus, Snowflake, Sun } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { buildBriefing, dayKey, dayStats, greeting, rankTasks } from '../../shared/insights.ts';
+import type { CalendarEvent, Weather } from '../../shared/types.ts';
+import { ScoreRing } from '../components/Charts.tsx';
+import { Capture } from '../components/Capture.tsx';
+import { DayRibbon } from '../components/DayRibbon.tsx';
+import { EventDialog } from '../components/Events.tsx';
+import { ReadOnlyEvent } from '../components/ReadOnlyEvent.tsx';
+import { CheckButton, TaskDialog, TaskList } from '../components/Tasks.tsx';
+import { DeleteButton, Empty, Panel } from '../components/ui.tsx';
+import { eventTime, time, when } from '../format.ts';
+import { useStore } from '../store.tsx';
+
+function describe({ code, isDay }: Weather) {
+  if (code === 0) return { text: 'Clear', Icon: isDay ? Sun : Moon };
+  if (code <= 2) return { text: 'Partly cloudy', Icon: CloudSun };
+  if (code === 3) return { text: 'Overcast', Icon: Cloud };
+  if (code <= 48) return { text: 'Fog', Icon: CloudFog };
+  if (code <= 67 || (code >= 80 && code <= 82)) return { text: 'Rain', Icon: CloudRain };
+  if (code <= 86) return { text: 'Snow', Icon: Snowflake };
+  return { text: 'Thunderstorm', Icon: CloudLightning };
+}
+
+function WeatherSummary() {
+  const { weather, user } = useStore();
+  if (weather.loading) return <div className="weather muted">Loading weather…</div>;
+  if (weather.error) return <div className="weather muted">{weather.error}</div>;
+  if (!weather.data || !user.location) {
+    return <div className="weather muted"><a href="#/settings">Set your location</a> to see the weather.</div>;
+  }
+  const w = weather.data;
+  const { text, Icon } = describe(w);
+  const unit = w.units === 'celsius' ? 'C' : 'F';
+  return (
+    <div className="weather">
+      <Icon size={34} strokeWidth={1.6} />
+      <div>
+        <div className="temp">{Math.round(w.temperature)}°{unit}</div>
+        <div className="muted">{text}, feels {Math.round(w.feelsLike)}°</div>
+      </div>
+      <div className="muted weather-more">
+        <div>{w.location.split(',')[0]}</div>
+        <div>{Math.round(w.high)}° / {Math.round(w.low)}°, rain {w.rainChance}%</div>
+      </div>
+    </div>
+  );
+}
+
+function Goals() {
+  const { goals, now, create, update, remove } = useStore();
+  const [title, setTitle] = useState('');
+  const today = goals.filter((g) => g.date === dayKey(now));
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (title.trim() && (await create('goals', { title, date: dayKey(now) }))) setTitle('');
+  }
+  return (
+    <Panel title="Today’s goals">
+      {!today.length && <Empty>Name one outcome that would make today a good day.</Empty>}
+      <ul className="list">
+        {today.map((g) => (
+          <li key={g.id} className={`item ${g.done ? 'done' : ''}`}>
+            <CheckButton done={g.done} label={`Complete goal ${g.title}`} onToggle={() => void update('goals', g.id, { done: !g.done })} />
+            <div className="grow item-title">{g.title}</div>
+            <DeleteButton label={g.title} onDelete={() => void remove('goals', g.id)} />
+          </li>
+        ))}
+      </ul>
+      <form className="row inline-add" onSubmit={submit}>
+        <input aria-label="New goal" placeholder="Add a goal" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+        <button className="btn" disabled={!title.trim()}>Add goal</button>
+      </form>
+    </Panel>
+  );
+}
+
+export function TodayPage() {
+  const { user, now, tasks, goals, notes, events, eventsError, weather } = useStore();
+  const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<CalendarEvent | null>(null);
+  const brief = buildBriefing(now, tasks, events, notes);
+  const stats = dayStats(now, tasks, goals);
+  const priorities = rankTasks(tasks, now).slice(0, 5);
+  const pinned = notes.filter((n) => n.pinned || n.kind === 'info').slice(0, 3);
+  const allDay = brief.meetings.filter((e) => e.allDay);
+  const next = brief.meetings.find((e) => !e.allDay && Date.parse(e.end) > now.getTime());
+
+  return (
+    <>
+      <header className="hero">
+        <div>
+          <h1>{greeting(now)}, {user.name.split(' ')[0]}</h1>
+          <p className="muted">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}, {time(now)}</p>
+          <p className="summary" data-testid="summary">{brief.summary}</p>
+        </div>
+        <WeatherSummary />
+      </header>
+
+      <section className="day" aria-label="Today’s schedule">
+        <div className="row between wrap">
+          <p>
+            {next ? <>Next: <strong>{next.title}</strong> <span className="muted">{eventTime(next)}</span></> : <span className="muted">No more timed events today.</span>}
+          </p>
+          <div className="row wrap">
+            {allDay.map((e) => <button type="button" className="chip" key={e.id} onClick={() => setSelected(e)}>All day: {e.title}</button>)}
+          </div>
+        </div>
+        {eventsError && <p className="form-error" role="alert">{eventsError}</p>}
+        <DayRibbon events={events} now={now} weather={weather.data} onSelect={setSelected} />
+      </section>
+
+      <div className="columns">
+        <div className="stack">
+          <Panel title="Priorities" action={<button type="button" className="btn" onClick={() => setAdding(true)}><Plus size={16} /> Add task</button>}>
+            <TaskList tasks={priorities} compact empty="Nothing open. Add a task to plan your day." />
+          </Panel>
+          <Goals />
+          <Panel title="Quick capture"><Capture /></Panel>
+        </div>
+
+        <div className="stack">
+          <Panel title="Productivity today">
+            <div className="row score">
+              <ScoreRing score={stats.score} />
+              <p className="muted">
+                {stats.planned ? <><strong>{stats.completed} of {stats.planned}</strong> planned items done. High priority counts for more.</> : 'Add a goal or a task with a deadline to get a score.'}
+              </p>
+            </div>
+          </Panel>
+
+          <Panel title="Daily briefing">
+            {!brief.overdue.length && !brief.upcoming.length && !brief.dueToday.length && !brief.conflicts.length && !brief.reminders.length && !pinned.length && (
+              <Empty>You’re clear. Nothing is overdue or due this week.</Empty>
+            )}
+            {brief.conflicts.length > 0 && (
+              <div className="brief alert">
+                <h3><AlertTriangle size={15} /> Time conflicts</h3>
+                <ul>{brief.conflicts.map(([a, b]) => <li key={a.id + b.id}>{a.title} overlaps {b.title} at {time(b.start)}</li>)}</ul>
+              </div>
+            )}
+            {brief.overdue.length > 0 && (
+              <div className="brief alert">
+                <h3><AlertTriangle size={15} /> Overdue</h3>
+                <ul>{brief.overdue.map((t) => <li key={t.id}>{t.title} <span className="muted">was due {when(t.dueAt!, now)}</span></li>)}</ul>
+              </div>
+            )}
+            {brief.reminders.length > 0 && (
+              <div className="brief">
+                <h3><Bell size={15} /> Reminders</h3>
+                <ul>{brief.reminders.map((r) => <li key={r.key}>{r.text}</li>)}</ul>
+              </div>
+            )}
+            {brief.dueToday.length + brief.upcoming.length > 0 && (
+              <div className="brief">
+                <h3><CalendarClock size={15} /> Coming deadlines</h3>
+                <ul>{[...brief.dueToday, ...brief.upcoming].slice(0, 6).map((t) => <li key={t.id}>{t.title} <span className="muted">{when(t.dueAt!, now)}</span></li>)}</ul>
+              </div>
+            )}
+            {pinned.length > 0 && (
+              <div className="brief">
+                <h3><Bell size={15} /> Keep in mind</h3>
+                <ul>{pinned.map((n) => <li key={n.id} className="clamp">{n.body}</li>)}</ul>
+              </div>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      {adding && <TaskDialog onClose={() => setAdding(false)} />}
+      {selected && (selected.feedId === null
+        ? <EventDialog event={selected} onClose={() => setSelected(null)} />
+        : <ReadOnlyEvent event={selected} onClose={() => setSelected(null)} />)}
+    </>
+  );
+}
+
