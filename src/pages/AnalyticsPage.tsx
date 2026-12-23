@@ -30,7 +30,6 @@ export function AnalyticsPage() {
   return (
     <>
       <header className="page-head">
-        <h1>Analytics</h1>
         <Segmented label="Range" value={range} options={RANGES} onChange={setRange} />
       </header>
       <div className="figures">

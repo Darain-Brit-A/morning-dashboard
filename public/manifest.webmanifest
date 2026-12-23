@@ -3,7 +3,7 @@
   "short_name": "Morning",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0f1628",
-  "theme_color": "#3451d1",
+  "background_color": "#121211",
+  "theme_color": "#141414",
   "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

@@ -6,10 +6,10 @@ A personal command center for your day: priorities, goals, calendar, briefing, n
 
 ## Features
 
-- **Today**: greeting, date, time, weather, a day timeline with a live "now" marker, top priorities, daily goals (with carry-over of unfinished ones), briefing and quick capture.
+- **Today**: your day as a timetable of events and timed tasks with a live "now" line, beside priorities, daily goals (with carry-over of unfinished ones), weather and what is done so far.
 - **Tasks**: add, edit, delete and complete (with undo); High, Medium and Low priority; deadlines, reminders, search, filters and completion percentage.
 - **Calendar**: your own events plus subscribed iCal calendars (Google, Outlook, iCloud) or imported `.ics` files, with recurring events and time-conflict detection.
-- **Briefing**: overdue tasks, upcoming deadlines, conflicts, due reminders and pinned information.
+- **Briefing**: a one-line summary, overdue tasks, upcoming deadlines, conflicts, due reminders and pinned information.
 - **Notes**: notes, ideas, reminders and reference info. Press `C` anywhere to capture.
 - **Analytics**: daily productivity score, completed against planned, 7 and 30 day trends.
 - Type a task the way you say it: `Call mom tomorrow 5pm !high`, `Standup 9:15am every weekday`.

@@ -3,6 +3,7 @@ import { Component, useCallback, useEffect, useState, type ReactNode } from 'rea
 import type { User } from '../shared/types.ts';
 import { api, ApiError } from './api.ts';
 import { Capture } from './components/Capture.tsx';
+import { Masthead } from './components/Masthead.tsx';
 import { Modal } from './components/ui.tsx';
 import { AnalyticsPage } from './pages/AnalyticsPage.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
@@ -52,11 +53,8 @@ function Shell() {
   return (
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')!.focus(); }}>Skip to content</a>
-      <aside className="sidebar">
-        <div className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} /> <span>Morning</span></div>
-        <button type="button" className="btn primary capture-btn" onClick={() => setCapturing(true)} aria-keyshortcuts="c">
-          <Plus size={18} /> <span>Capture</span> <kbd aria-hidden="true">C</kbd>
-        </button>
+      {status === 'ready' && <Masthead title={route.path ? route.label : undefined} />}
+      <div className="topbar">
         <nav aria-label="Main">
           {ROUTES.map(({ path: p, label, Icon }) => (
             <a key={p} href={`#/${p}`} aria-current={route.path === p ? 'page' : undefined}>
@@ -64,7 +62,10 @@ function Shell() {
             </a>
           ))}
         </nav>
-      </aside>
+        <button type="button" className="btn primary capture-btn" onClick={() => setCapturing(true)} aria-keyshortcuts="c">
+          <Plus size={18} /> <span>Capture</span> <kbd aria-hidden="true">C</kbd>
+        </button>
+      </div>
       <main id="main" tabIndex={-1}>
         {status === 'loading' && <p className="empty" role="status">Loading your day…</p>}
         {status === 'error' && (

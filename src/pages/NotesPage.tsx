@@ -50,7 +50,6 @@ export function NotesPage() {
 
   return (
     <>
-      <header className="page-head"><h1>Notes</h1></header>
       <Panel title="Quick capture"><Capture initial="note" /></Panel>
       <div className="toolbar">
         <Segmented label="Show" value={filter} options={FILTERS} onChange={setFilter} />

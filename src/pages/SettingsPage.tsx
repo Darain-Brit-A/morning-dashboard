@@ -67,7 +67,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <header className="page-head"><h1>Settings</h1></header>
       <div className="columns even">
         <div className="stack">
           <Panel title="Profile">

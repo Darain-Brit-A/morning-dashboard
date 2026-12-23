@@ -29,7 +29,7 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
+  await expect(page.locator('.masthead')).toContainText('Sam');
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -49,7 +49,7 @@ test('sign-up validates and creates an account', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('at least 10');
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening), Sam|Still up, Sam/);
+  await expect(page.locator('.masthead')).toContainText(/Good (morning|afternoon|evening), Sam|Still up, Sam/);
   await shot(page, '01-today-empty');
   expect(errors).toEqual([]);
 });
@@ -73,12 +73,14 @@ test('tasks, goals, capture and reminders work and persist', async ({ page }) =>
   await page.getByRole('checkbox', { name: 'Complete goal Finish the launch plan' }).click();
 
   // A task is what gets captured most, so it is the starting kind, and a day without a time reads as a day.
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.getByLabel('Capture text').fill('Buy stamps tomorrow');
   await expect(page.getByText('Buy stamps · Medium priority · due Tomorrow', { exact: true })).toBeVisible();
   await page.getByLabel('Capture text').fill('Idea: walking meetings on Fridays');
   await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Idea' }).click();
   await page.getByRole('button', { name: 'Save idea' }).click();
   await expect(page.getByText('Idea saved')).toBeVisible();
+  await expect(dialog).toBeHidden();
 
   // The keyboard shortcut opens capture; a reminder that is already due fires at once.
   await page.locator('h1').click();
@@ -141,8 +143,9 @@ test('calendar shows events, conflicts and imported files', async ({ page }) => 
   await shot(page, '04-calendar');
 
   await go(page, 'Today');
-  await expect(page.getByRole('list', { name: 'Today’s timeline' }).getByRole('button')).toHaveCount(4);
-  await expect(page.getByText('Team standup overlaps Design review')).toBeVisible();
+  const timeline = page.getByRole('list', { name: 'Today’s timeline' });
+  await expect(timeline.getByRole('button')).toHaveCount(4);
+  await expect(timeline.getByText(/^Overlaps /)).toHaveCount(2);
   await shot(page, '05-today');
   expect(errors).toEqual([]);
 });
@@ -210,12 +213,6 @@ test('mobile layout has no horizontal scroll and keeps navigation usable', async
   expect(errors).toEqual([]);
 });
 
-test('a narrow ribbon starts near the current time', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await signIn(page);
-  await expect(page.locator('.sun')).toBeInViewport();
-});
-
 test('quick add understands dates and repeats, and overdue tasks move to today', async ({ page }) => {
   const errors = watchErrors(page);
   await signIn(page);
@@ -258,6 +255,9 @@ test('a tick shows at once, can be undone, and is taken back if saving fails', a
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(copies).toEqual([['daily', true]]);
 
+  // Tomorrow's copy leaves the screen too.
+  await expect(page.getByRole('checkbox', { name: 'Complete Stretch' })).toHaveCount(1);
+
   // The server refuses: the tick appears straight away, then goes, with the reason.
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -268,13 +268,14 @@ test('a tick shows at once, can be undone, and is taken back if saving fails', a
   });
   const stretch = page.getByRole('checkbox', { name: 'Complete Stretch' });
   await stretch.click();
-  await expect(stretch).toBeHidden();
+  // It stays in the timetable, ticked.
+  await expect(stretch).toBeChecked();
   release();
   await expect(page.getByText('Database is down')).toBeVisible();
-  await expect(stretch).toBeVisible();
+  await expect(stretch).not.toBeChecked();
 });
 
-test('on a phone the briefing comes first and lists what is still to come', async ({ page }) => {
+test('on a phone the timetable comes first and says what is next', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   // Fixed at 8 in the morning, so the events below are still ahead whenever this runs.
   const morning = new Date();
@@ -286,10 +287,9 @@ test('on a phone the briefing comes first and lists what is still to come', asyn
   db.tables.events!.push({ id: db.nextId++, user_id: db.users[0]!.id, title: 'School run', starts: at(0, 9), ends: at(0, 10), all_day: false, location: '' });
   await page.reload();
 
-  await expect(page.getByRole('heading', { name: 'Still to come today' })).toBeVisible();
-  await expect(page.locator('.day')).toContainText('Next: School run');
+  await expect(page.locator('.day .now')).toContainText('Next: School run in 1 h');
   const top = async (name: string) => (await page.getByRole('heading', { name, exact: true }).boundingBox())!.y;
-  expect(await top('Daily briefing')).toBeLessThan(await top('Priorities'));
+  expect((await page.locator('.day').boundingBox())!.y).toBeLessThan(await top('Priorities'));
   await shot(page, '11-mobile-morning');
 
   await page.clock.setFixedTime(new Date(at(0, 22)));
@@ -335,7 +335,7 @@ test('opening with no connection says so and recovers, rather than asking to sig
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeHidden();
   await context.unroute(`${SUPABASE_URL}/**`, down);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
+  await expect(page.locator('.masthead')).toContainText('Sam');
 });
 
 test('a connected calendar file is downloaded once, not on every read', async ({ page }) => {

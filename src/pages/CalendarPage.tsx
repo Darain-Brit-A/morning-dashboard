@@ -125,7 +125,6 @@ export function CalendarPage() {
   return (
     <>
       <header className="page-head">
-        <h1>Calendar</h1>
         <button type="button" className="btn primary" onClick={() => setAdding(true)}><Plus size={16} /> New event</button>
       </header>
       <div className="week">

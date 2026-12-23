@@ -30,7 +30,6 @@ export function TasksPage() {
   return (
     <>
       <header className="page-head">
-        <h1>Tasks</h1>
         <button type="button" className="btn primary" onClick={() => setAdding(true)}><Plus size={16} /> New task</button>
       </header>
       <div className="progress-block">

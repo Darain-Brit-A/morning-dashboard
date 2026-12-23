@@ -61,7 +61,7 @@ export function AuthPage({ onSignedIn, recovering = false }: { onSignedIn: (u: U
 
   return (
     <main className="auth">
-      <div className="auth-sky" aria-hidden><div className="auth-sun" /></div>
+      <div className="auth-sky" aria-hidden><strong>Morning</strong><span>Your day, hour by hour</span></div>
       <form className="stack auth-form" onSubmit={submit} noValidate>
         <h1>{TEXT[mode].title}</h1>
         <p className="muted">Your tasks, calendar, notes and weather on one page.</p>
