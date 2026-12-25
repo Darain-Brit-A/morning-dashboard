@@ -2,7 +2,7 @@
 //  - download a subscribed calendar (browsers are blocked from doing so by CORS)
 //  - keep the calendar's secret address out of reach of the browser
 //  - delete an account, after checking the password
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import ICAL from 'npm:ical.js@2.2.1';
 import { checkFeedUrl, isPublicAddress, UserError } from './net.ts';
 

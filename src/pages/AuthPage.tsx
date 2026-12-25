@@ -12,8 +12,11 @@ const TEXT: Record<Mode, { title: string; button: string }> = {
   recover: { title: 'Choose a new password', button: 'Save password' },
 };
 
-// An expired or already used email link comes back with the reason in the address.
-const linkError = () => new URLSearchParams(location.search).get('error_description') ?? '';
+// An expired or already used email link comes back with the reason in the address. Anyone can write
+// an address, so only the fact is taken from it, never the words.
+const linkError = () => (new URLSearchParams(location.search).has('error_description')
+  ? 'That email link has expired or was already used. Ask for a new one.'
+  : '');
 
 export function AuthPage({ onSignedIn, recovering = false }: { onSignedIn: (u: User) => void; recovering?: boolean }) {
   const [mode, setMode] = useState<Mode>(recovering ? 'recover' : 'login');

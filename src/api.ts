@@ -5,6 +5,7 @@ import { nextDue } from '../shared/quickadd.ts';
 import type { CalendarEvent, Feed, Goal, Location, Note, Repeat, Task, User, Weather } from '../shared/types.ts';
 import type { Database } from './database.types.ts';
 import { supabase } from './supabase.ts';
+import { readCalendar } from './calendar.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -131,9 +132,6 @@ async function readFeeds() {
   return unwrap(await supabase.from('feeds').select(FEED_COLUMNS).order('id'));
 }
 
-// The calendar parser is large, so it is only fetched once a calendar is actually connected.
-const calendars = () => import('../shared/ics.ts');
-
 // A calendar file can be megabytes, so it is only downloaded again after it has been synced.
 const files = new Map<number, { synced: string | null; ics: string }>();
 
@@ -149,6 +147,9 @@ async function feedFile(feed: { id: number; last_synced_at: string | null }) {
   files.set(feed.id, { synced: feed.last_synced_at, ics: data.ics });
   return data.ics;
 }
+
+// Copies that could not be read, so each refresh does not wait on them again.
+const unreadable = new Map<number, { ics: string; why: string }>();
 
 // Remembered so that a refresh which keeps failing is not retried on every read.
 const attempted = new Map<number, number>();
@@ -173,13 +174,19 @@ async function listEvents(from: Date, to: Date): Promise<CalendarEvent[]> {
     return s < to.getTime() && (f > from.getTime() || s >= from.getTime());
   });
   for (const feed of feeds) {
-    const [{ expandCalendar }, ics] = await Promise.all([calendars(), feedFile(feed)]);
-    try {
-      events.push(...expandCalendar(ics, from, to, feed));
-    } catch {
-      // One malformed calendar must not hide all the others.
-      await supabase.from('feeds').update({ last_error: 'Some events in this calendar could not be read' }).eq('id', feed.id);
+    const ics = await feedFile(feed);
+    let why = unreadable.get(feed.id)?.ics === ics ? unreadable.get(feed.id)!.why : '';
+    if (!why) {
+      try {
+        events.push(...await readCalendar(ics, from, to, feed));
+        continue;
+      } catch (err) {
+        why = (err as Error).message;
+        unreadable.set(feed.id, { ics, why });
+      }
     }
+    // One bad calendar must not hide all the others.
+    await supabase.from('feeds').update({ last_error: why }).eq('id', feed.id);
   }
   return events;
 }
@@ -288,7 +295,7 @@ async function auth(action: string, body: Body) {
     const user = await userId();
     const check = await supabase.auth.signInWithPassword({ email: user.email!, password: String(body.current) });
     if (check.error) throw new ApiError(403, 'Current password is incorrect');
-    const { error } = await supabase.auth.updateUser({ password: String(body.next) });
+    const { error } = await supabase.auth.updateUser({ password: String(body.next), current_password: String(body.current) });
     if (error) authFail(error);
     await supabase.auth.signOut({ scope: 'others' });
     return;
@@ -351,9 +358,8 @@ async function route(path: string, method: string, body: Body): Promise<unknown>
     const name = String(body.name).trim();
     if (body.url) return server({ action: 'addFeed', name, url: body.url });
     const ics = String(body.ics);
-    const { expandCalendar } = await calendars();
     try {
-      expandCalendar(ics, new Date(0), new Date(1), { id: 0, name });
+      await readCalendar(ics, new Date(0), new Date(1), { id: 0, name });
     } catch (err) {
       throw new ApiError(422, (err as Error).message);
     }
