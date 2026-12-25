@@ -4,7 +4,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['dist', 'data', 'test-results', 'playwright-report', 'supabase/functions/app/index.ts'] },
+  { ignores: ['dist', 'data', 'brag-output*', 'test-results', 'playwright-report', 'supabase/functions/app/index.ts'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
