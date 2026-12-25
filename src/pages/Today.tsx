@@ -146,7 +146,8 @@ export function TodayPage() {
     : `No more timed events today.${tomorrow ? ` Tomorrow starts with ${tomorrow.title} at ${time(tomorrow.start)}.` : ''}`;
 
   const shown = new Set([...timed, ...brief.overdue].map((t) => t.id));
-  const priorities = rankTasks(tasks, now).filter((t) => !shown.has(t.id)).slice(0, 5);
+  // Tasks due today rank first; the list grows so that none of them is left out.
+  const priorities = rankTasks(tasks, now).filter((t) => !shown.has(t.id)).slice(0, Math.max(5, brief.dueToday.length));
   const listed = new Set(brief.reminders.map((r) => r.key));
   const pinned = notes.filter((n) => (n.pinned || n.kind === 'info') && !listed.has(`n${n.id}`)).slice(0, 3);
 

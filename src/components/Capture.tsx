@@ -21,6 +21,8 @@ export function Capture({ initial = 'task', onSaved }: { initial?: CaptureKind; 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Ctrl + Enter submits even while the button is disabled.
+    if (busy) return;
     const value = body.trim();
     if (!value) return setError('Write something first.');
     if (kind === 'reminder' && !remind) return setError('Choose when to be reminded.');
