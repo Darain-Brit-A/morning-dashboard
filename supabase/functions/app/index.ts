@@ -63,7 +63,10 @@ async function handle(userId: string, email: string, body: Record<string, unknow
     const name = String(body.name ?? '').trim();
     if (!name || name.length > 80) throw new UserError('Name this calendar (up to 80 characters)');
     const feedUrl = checkFeedUrl(String(body.url ?? '').slice(0, 2000));
-    const ics = await download(feedUrl.href);
+    const ics = await download(feedUrl.href).catch((err) => {
+      // A refused or timed-out connection is something the person can act on, not a server fault.
+      throw err instanceof UserError ? err : new UserError('Could not reach the calendar address');
+    });
     const { error } = await admin.from('feeds').insert({
       user_id: userId, name, url: feedUrl.href, host: feedUrl.hostname, ics, last_synced_at: now,
     });
