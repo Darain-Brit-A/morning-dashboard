@@ -75,7 +75,7 @@ test('tasks, goals, capture and reminders work and persist', async ({ page }) =>
   // A task is what gets captured most, so it is the starting kind, and a day without a time reads as a day.
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.getByLabel('Capture text').fill('Buy stamps tomorrow');
-  await expect(page.getByText('Buy stamps · Medium priority · due Tomorrow', { exact: true })).toBeVisible();
+  await expect(page.getByText('Buy stamps, medium priority, due tomorrow', { exact: true })).toBeVisible();
   await page.getByLabel('Capture text').fill('Idea: walking meetings on Fridays');
   await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Idea' }).click();
   await page.getByRole('button', { name: 'Save idea' }).click();
@@ -220,7 +220,7 @@ test('quick add understands dates and repeats, and overdue tasks move to today',
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Task' }).click();
   await dialog.getByLabel('Capture text').fill('Stand-up notes tomorrow 9:15am every day !low');
-  await expect(dialog.getByRole('status')).toContainText('Stand-up notes · Low priority');
+  await expect(dialog.getByRole('status')).toContainText('Stand-up notes, low priority');
   await expect(dialog.getByRole('status')).toContainText('every day');
   await dialog.getByRole('button', { name: 'Save task' }).click();
 

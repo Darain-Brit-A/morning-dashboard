@@ -159,7 +159,9 @@ export function TodayPage() {
         <li key={key} className={past ? 'past' : ''}>
           <button type="button" className="slot" onClick={() => setSelected(event)}>
             <span className="slot-time">{time(new Date(at))}</span>
-            <span className="slot-mark" />
+            {/* As tall as the event is long: an hour is 32px. */}
+            <span className={`slot-mark ${clash !== undefined ? 'clash' : ''}`}
+              style={{ height: Math.min(48, Math.max(10, (Date.parse(event.end) - Date.parse(event.start)) / 112_500)) }} />
             <span className="slot-body">
               <strong>{event.title}</strong>
               <small>{[`until ${time(event.end)}`, event.location].filter(Boolean).join(', ')}</small>
@@ -181,7 +183,7 @@ export function TodayPage() {
             {t.repeat && <> <RepeatIcon size={12} /> {REPEAT[t.repeat]}</>}
           </small>
         </span>
-        <button type="button" className="btn small quiet" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}>Edit</button>
+        <button type="button" className="icon-btn" aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}><Pencil size={16} /></button>
       </li>
     );
   };

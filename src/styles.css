@@ -32,6 +32,8 @@ a { color: var(--accent); }
 .grow { flex: 1; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .panel .stack { gap: 12px; }
+.panel > .btn, .panel .stack > .btn, .panel > .segmented { align-self: flex-start; }
+.columns > .stack { gap: 32px; }
 
 input, textarea, select, button { font: inherit; color: inherit; }
 input:not([type='checkbox']), textarea, select {
@@ -103,7 +105,8 @@ nav a[aria-current='page'] { color: var(--ink); border-bottom-color: var(--now);
 button.slot:hover { background: var(--sunken); }
 .slot-time { font: 600 1.75rem/1 var(--display); white-space: nowrap; }
 .slot-mark { justify-self: center; width: 8px; height: 40px; background: var(--ink); }
-.slot > .check { justify-self: center; }
+.slot-mark.clash { background: var(--high); }
+.slot > .check, .slot > .icon-btn { justify-self: center; }
 .slot-body { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .slot-body strong { font-size: 1.2rem; font-weight: 600; }
 .slot-body small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
@@ -185,9 +188,12 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .agenda small.late { color: var(--high); }
 
 .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px; }
-.note { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 3px solid var(--ink); }
-.note p { white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; }
-.note-actions { justify-content: flex-end; }
+.note { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto; align-items: center; gap: 8px; padding-top: 14px; border-top: 3px solid var(--ink); }
+.note p { grid-column: 1 / -1; align-self: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-actions { gap: 0; margin-right: -10px; }
+/* A writing box the width of the page is hard to read back. */
+.page > .panel textarea { max-width: 720px; }
+.page > .panel > .stack { max-width: 720px; }
 
 .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; border-block: 1px solid var(--line); padding: 16px 0; }
 .figure { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -200,6 +206,8 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .bar-space { position: relative; flex: 1; width: 100%; border-bottom: 1px solid var(--muted); }
 .bar { position: absolute; bottom: 0; left: 50%; width: min(70%, 34px); transform: translateX(-50%); background: var(--accent); transition: height 0.4s ease; }
 .bar.ghost { background: var(--ghost); }
+.col:last-child .bar:not(.ghost) { background: var(--now); }
+.col:last-child .col-label { color: var(--ink); font-weight: 700; }
 .col-label { height: 22px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; line-height: 22px; }
 .tooltip { position: absolute; bottom: 60%; left: 50%; z-index: 3; display: flex; flex-direction: column; padding: 6px 10px; background: var(--ink); color: var(--bg); border-radius: 6px; font-size: 0.8rem; white-space: nowrap; pointer-events: none; }
 .tooltip.flip { left: auto; right: 50%; }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { parseQuickAdd } from '../../shared/quickadd.ts';
 import type { NoteKind } from '../../shared/types.ts';
-import { deadline, fromLocalInput } from '../format.ts';
+import { deadline, fromLocalInput, midSentence } from '../format.ts';
 import { useStore } from '../store.tsx';
 import { PRIORITY, REPEAT } from './Tasks.tsx';
 import { Field, Segmented } from './ui.tsx';
@@ -48,9 +48,9 @@ export function Capture({ initial = 'task', onSaved }: { initial?: CaptureKind; 
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form!.requestSubmit(); }} />
       {parsed && (
         <p className="hint" role="status">
-          {parsed.title} · {PRIORITY[parsed.priority]} priority
-          {parsed.dueAt && ` · due ${deadline(parsed.dueAt, now)}`}
-          {parsed.repeat && ` · ${REPEAT[parsed.repeat].toLowerCase()}`}
+          {parsed.title}, {PRIORITY[parsed.priority].toLowerCase()} priority
+          {parsed.dueAt && `, due ${midSentence(deadline(parsed.dueAt, now))}`}
+          {parsed.repeat && `, ${REPEAT[parsed.repeat].toLowerCase()}`}
         </p>
       )}
       {kind === 'reminder' && <Field label="Remind me"><input type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} /></Field>}

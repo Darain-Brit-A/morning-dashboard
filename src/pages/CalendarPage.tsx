@@ -115,7 +115,7 @@ export function CalendarPage() {
         <span className="agenda-time">{e.allDay ? 'All day' : time(e.start)}</span>
         <span className="grow">
           <strong>{e.title}</strong>
-          <small>{[eventTime(e), e.location, e.calendar].filter(Boolean).join(' · ')}</small>
+          <small>{[e.allDay ? eventTime(e) : `until ${time(e.end)}`, e.location, e.calendar].filter(Boolean).join(', ')}</small>
           {flag && <small className="late">Overlaps another event</small>}
         </span>
       </button>

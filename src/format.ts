@@ -20,6 +20,9 @@ export function deadline(iso: string, now = new Date()): string {
   return d.getHours() === 23 && d.getMinutes() === 59 ? relativeDay(d, now) : when(iso, now);
 }
 
+/** A day word in the middle of a phrase: "Due today", not "Due Today". */
+export const midSentence = (text: string) => text.replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase());
+
 export function eventTime(e: CalendarEvent): string {
   if (e.allDay) {
     const last = addDays(parseDay(e.end), -1);

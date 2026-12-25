@@ -53,7 +53,6 @@ function Shell() {
   return (
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')!.focus(); }}>Skip to content</a>
-      {status === 'ready' && <Masthead title={route.path ? route.label : undefined} />}
       <div className="topbar">
         <nav aria-label="Main">
           {ROUTES.map(({ path: p, label, Icon }) => (
@@ -66,6 +65,7 @@ function Shell() {
           <Plus size={18} /> <span>Capture</span> <kbd aria-hidden="true">C</kbd>
         </button>
       </div>
+      {status === 'ready' && <Masthead title={route.path ? route.label : undefined} />}
       <main id="main" tabIndex={-1}>
         {status === 'loading' && <p className="empty" role="status">Loading your day…</p>}
         {status === 'error' && (

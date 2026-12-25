@@ -1,5 +1,4 @@
-import { greeting } from '../../shared/insights.ts';
-import { buildBriefing } from '../../shared/insights.ts';
+import { buildBriefing, greeting } from '../../shared/insights.ts';
 import type { Weather } from '../../shared/types.ts';
 import { time } from '../format.ts';
 import { useStore } from '../store.tsx';
@@ -29,8 +28,8 @@ export function Masthead({ title }: { title?: string }) {
   return (
     <header className="masthead">
       <div>
-        <h1>{now.toLocaleDateString([], { weekday: 'long' })} {now.getDate()}</h1>
-        <p className="muted">{now.toLocaleDateString([], { month: 'long' })}. {greeting(now)}, {user.name.split(' ')[0]}.</p>
+        <h1>{now.toLocaleDateString([], { weekday: 'long' })} {now.getDate()} {now.toLocaleDateString([], { month: 'long' })}</h1>
+        <p className="muted">{greeting(now)}, {user.name.split(' ')[0]}</p>
         <p className="summary" data-testid="summary">{buildBriefing(now, tasks, events, notes).summary}</p>
       </div>
       <WeatherSummary />
