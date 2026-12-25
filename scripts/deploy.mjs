@@ -8,6 +8,8 @@ const remote = execFileSync('git', ['remote', 'get-url', 'origin']).toString().t
 
 execSync('npm run build', { stdio: 'inherit' });
 writeFileSync('dist/.nojekyll', '');
+// A failed push leaves this behind, and the build does not clear it.
+rmSync('dist/.git', { recursive: true, force: true });
 run('git', ['init', '-q', '-b', 'gh-pages'], 'dist');
 run('git', ['add', '-A'], 'dist');
 run('git', ['commit', '-q', '-m', 'deploy: build output'], 'dist');
